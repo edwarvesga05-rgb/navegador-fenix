@@ -2,3 +2,11 @@ node_modules/
 dist/
 test/servidor-wg
 bin/
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/jniLibs/
+*.jks
+*.keystore
+*.apk
