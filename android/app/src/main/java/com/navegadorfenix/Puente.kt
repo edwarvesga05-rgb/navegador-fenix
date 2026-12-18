@@ -64,5 +64,5 @@ class Puente(private val nav: Navegador) {
       .put("pagina", if (u == null) JSONObject.NULL else JSONObject().put("sitio", Bloqueador.host(u.url)).put("empresas", JSONArray(synchronized(u.empresas) { u.empresas.toList() }.sortedByDescending { it.second }.map { JSONArray(listOf(it.first, it.second)) })))
       .put("cifrable", true).put("actualizacion", Actualizador.json()).put("version", BuildConfig.VERSION_NAME).put("chromium", nav.chromium).put("electron", "")
   }
-  companion object { val INTERRUPTORES = setOf("bloqueador", "antidetect", "killSwitch", "vpnAlIniciar", "hora", "aprender", "limpiar", "cookiesTerceros", "guardarClaves", "restaurar") }
+  companion object { val INTERRUPTORES = setOf("bloqueador", "antidetect", "killSwitch", "vpnAlIniciar", "hora", "aprender", "limpiar", "cookiesTerceros", "guardarClaves", "restaurar", "animar") }
 }

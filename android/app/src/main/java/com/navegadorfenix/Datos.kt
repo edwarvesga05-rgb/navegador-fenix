@@ -41,7 +41,7 @@ object Datos {
       if (archivo.exists()) archivo.renameTo(File(app.filesDir, "fenix.json.danado")); JSONObject()
     }
     val base = JSONObject("""{"buscador":"duckduckgo","bloqueador":true,"antidetect":true,"killSwitch":true,"vpnAlIniciar":false,"hora":true,
-      "aprender":true,"limpiar":true,"cookiesTerceros":true,"guardarClaves":true,"restaurar":true}""")
+      "aprender":true,"limpiar":true,"cookiesTerceros":true,"guardarClaves":true,"restaurar":true,"animar":true}""")
     val aj = json.optJSONObject("ajustes") ?: JSONObject().also { json.put("ajustes", it) }
     for (k in base.keys()) if (!aj.has(k)) aj.put(k, base.get(k))
     for (k in listOf("favoritos", "historial", "noAprender", "noGuardar", "sesion")) if (json.optJSONArray(k) == null) json.put(k, JSONArray())
