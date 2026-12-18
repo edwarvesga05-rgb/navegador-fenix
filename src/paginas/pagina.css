@@ -17,6 +17,8 @@ input[type=checkbox]{appearance:none;width:42px;height:24px;border-radius:12px;b
 .estado button{background:#fff;color:var(--tinta);border-color:#fff;font-weight:600}
 form.campos{display:grid;grid-template-columns:130px 1fr 110px;gap:12px;margin-top:12px}form.campos label{font-size:13px;color:var(--suave);display:grid;gap:4px}form.campos .dos{grid-column:span 1}
 details{border-bottom:1px solid var(--linea);padding:14px 0}summary{cursor:pointer;font-weight:500}.pais{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin:0 0 8px}@media(max-width:560px){.pais{grid-template-columns:1fr}}
+.equipo{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:12px 0}.equipo code{font:600 24px/1.3 Consolas,"Roboto Mono",monospace;letter-spacing:.04em;background:#fff;border:1px solid #b3bea9;border-radius:9px;padding:8px 16px;user-select:all}
+textarea{width:100%;border:1px solid #b3bea9;border-radius:9px;background:#fff;padding:10px 12px;font:14px/1.5 Consolas,"Roboto Mono",monospace;resize:vertical;word-break:break-all}form.licencia{margin:8px 0 12px}form.licencia p:empty{display:none}form.licencia p{margin:6px 0}form.licencia button{margin-top:8px}
 progress{width:100%;height:6px;accent-color:var(--brasa)}
 table{border-collapse:collapse;width:100%}td{padding:10px 0;border-bottom:1px solid var(--linea);vertical-align:top}td:first-child{font-weight:500;padding-right:20px;width:38%}td:last-child{color:var(--suave)}
 body.inicio{background:var(--vino);color:#f4efdc}.inicio main{max-width:640px;min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:16px 24px 8vh;text-align:center}

@@ -61,11 +61,24 @@ class PruebaCompleta {
   } catch (x: Exception) {} } }
   private fun servir(p: Int, proxy: Boolean) { val ss = ServerSocket(p, 50, InetAddress.getByName("127.0.0.1")); thread(isDaemon = true) { while (true) { val s = ss.accept(); thread(isDaemon = true) { atender(s, proxy) } } } }
   private fun vpnHasta(f: String, ms: Long = 40000) = hasta(ms) { Vpn.estado.fase == f }
+  private fun ARG(n: String) = InstrumentationRegistry.getArguments().getString(n).orEmpty()
+  private fun hex(t: String) = ByteArray(t.length / 2) { t.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
   private val HUELLA = "(()=>{const c=document.createElement('canvas');c.width=200;c.height=60;const g=c.getContext('2d');g.fillStyle='#c41';g.fillRect(0,0,200,60);g.fillStyle='#fff';g.font='20px sans-serif';g.fillText('Fenix',5,30);return c.toDataURL()})()"
 
   @Test fun todo() {
     servir(P, false); servir(PX, true); val A = "http://127.0.0.1:$P"
     ctx.startActivity(Intent(ctx, Navegador::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); hasta { Navegador.actual != null }
+    // Licencias: la prueba firma con Ed25519 de Android 13+
+    val kp = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair(); val hoyD = ((System.currentTimeMillis() - 5 * 3600_000L - 1577836800000L) / 86400_000L).toInt()
+    fun firmar(eq: String, d: Int): String { val b = ByteArray(16); b[0] = 1; eq.toByteArray().copyInto(b, 1); b[13] = (d shr 8).toByte(); b[14] = d.toByte(); val f = java.security.Signature.getInstance("Ed25519").run { initSign(kp.private); update(b); sign() }; return "FENIX" + Licencia.a32(b + f) }
+    fun activar(t: String): String? { var r: String? = "?"; val l = CountDownLatch(1); Licencia.activar(t) { r = it; l.countDown() }; l.await(20, TimeUnit.SECONDS); return r }
+    ver("sin licencia pide activar", hasta(30000) { ui { nav.activa!!.interna } == "licencia" && "Activa Navegador" in js("document.querySelector('.estado b')?.textContent") }, js("document.body.innerText")); captura("0-licencia")
+    ui { nav.ir("$A/gratis") }; ui { nav.activa!!.web.loadUrl("$A/gratis2") }; Thread.sleep(1500); ver("sin licencia no navega", pedidos.none { "gratis" in it.first } && ui { nav.activa!!.interna } == "licencia", pedidos.map { it.first })
+    ver("rechaza una clave ajena a la firma real", "no es válida" in activar(firmar(Licencia.equipo, hoyD + 30)).orEmpty()); Licencia.publica = kp.public.encoded.takeLast(32).joinToString("") { "%02x".format(it) }
+    ver("comprueba una firma Ed25519 hecha fuera de Android", Ed25519.verificar(hex(ARG("pub")), hex(ARG("msg")), hex(ARG("sig")))); ver("y alterada no", !Ed25519.verificar(hex(ARG("pub")), hex(ARG("msg")).also { it[14] = 9 }, hex(ARG("sig"))))
+    ver("rechaza otro equipo y vencidas", "otro equipo" in activar(firmar("ABCDEFGH1234", hoyD + 30)).orEmpty() && "venció" in activar(firmar(Licencia.equipo, hoyD - 1)).orEmpty())
+    ver("activa una clave buena", activar(firmar(Licencia.equipo, hoyD + 30).lowercase().chunked(20).joinToString("\n")) == null && Licencia.valida, Licencia.estado())
+    Datos.json.put("relojLicencia", System.currentTimeMillis() + 40 * 86400_000L); Licencia.revisar(); ver("atrasar el reloj no sirve", !Licencia.valida && Licencia.estado().fase == "vencida"); ver("vencida vuelve a pedir licencia", hasta { ui { nav.activa!!.interna } == "licencia" }); Datos.json.put("relojLicencia", 0L); Licencia.revisar(); ver("al corregir la hora sigue activa", Licencia.valida)
     ver("página de inicio", hasta(30000) { js("document.querySelector('h1')?.textContent") == "\"Navegador Fénix\"" }, js("document.title")); println("WebView ${nav.chromium}"); android.util.Log.i("FENIXT", "WebView ${nav.chromium}; perfiles ${Privado.disponible}; control de x-requested-with ${androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)}"); captura("1-inicio")
     ver("resuelve direcciones", nav.resolver("ejemplo.com/a") == "https://ejemplo.com/a" && nav.resolver("qué es un fénix").startsWith("https://duckduckgo.com/?q=") && nav.resolver("localhost:3000") == "http://localhost:3000")
     ver("carga una web", ir("$A/a")); hasta { js("window.marco") == "8" }

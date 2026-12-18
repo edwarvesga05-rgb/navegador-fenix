@@ -5,13 +5,15 @@ module.exports = (F) => app.whenReady().then(async () => {
   const hasta = async (f, ms = 20000) => { for (const t = Date.now(); Date.now() - t < ms; await espera(60)) { try { const r = await f(); if (r) return r; } catch {} } return false; };
   const js = (c, p = F.activa) => p.wc.executeJavaScript(c, true);
   const cap = async (n) => { if (!process.env.FENIX_CAPTURAS) return; await espera(400); const d = process.env.FENIX_CAPTURAS; fs.writeFileSync(path.join(d, n + '-ui.png'), (await F.ui.webContents.capturePage()).toPNG()); fs.writeFileSync(path.join(d, n + '-pag.png'), (await F.activa.wc.capturePage()).toPNG()); };
-  const visitas = [], cab = {};
+  const visitas = [], cab = {}, tienda = { store: 77, valida: true, usada: false, liberada: false };
   const srv = http.createServer((q, r) => {
     visitas.push(q.headers.host + q.url); cab[q.url] = q.headers;
     if (q.url === '/archivo') { r.setHeader('content-disposition', 'attachment; filename="hola.txt"'); return r.end('hola'); }
     if (q.url === '/doc.pdf') { r.setHeader('content-type', 'application/pdf'); return r.end(fs.readFileSync(path.join(__dirname, 'prueba.pdf'))); }
     if (q.url === '/basica') { const a = q.headers.authorization; if (a !== 'Basic ' + Buffer.from('ana:si').toString('base64')) { r.writeHead(401, { 'www-authenticate': 'Basic realm="r"' }); return r.end('no'); } return r.end('dentro'); }
     if (q.url.startsWith('/acceso')) { r.setHeader('content-type', 'text/html'); return r.end('<title>Acceso</title><form action="/entro" method="post"><input type="text" name="u"><input type="password" name="p"><button id="b">Entrar</button></form>'); }
+    if (q.url.startsWith('/licencias/')) { const que = q.url.split('/')[2], meta = { store_id: tienda.store, product_id: 5 }, license_key = { expires_at: new Date(Date.now() + 30 * 86400e3).toISOString() }; if (que === 'deactivate') tienda.liberada = true; r.setHeader('content-type', 'application/json');
+      return r.end(JSON.stringify(que === 'activate' ? tienda.usada ? { activated: false, error: 'This license key has reached the activation limit.' } : { activated: true, error: null, license_key, instance: { id: 'i1' }, meta } : que === 'validate' ? { valid: tienda.valida, license_key, meta } : { deactivated: true })); }
     if (q.url === '/trace') return r.end('ip=200.1.2.3\nloc=CO\n');
     if (q.url === '/favicon.ico') return setTimeout(() => { r.setHeader('set-cookie', 'tardia=1; max-age=9999'); r.end('x'); }, 900); // respuesta lenta a propósito
     r.setHeader('content-type', 'text/html; charset=utf-8'); r.setHeader('set-cookie', 'a=1; max-age=9999');
@@ -21,6 +23,18 @@ module.exports = (F) => app.whenReady().then(async () => {
   const ir = async (u) => { F.ir(u); return hasta(() => F.activa.wc.getURL().startsWith(u) && !F.activa.wc.isLoading()); };
   const HUELLA = `(()=>{const c=document.createElement('canvas');c.width=200;c.height=60;const g=c.getContext('2d');g.fillStyle='#c41';g.fillRect(0,0,200,60);g.fillStyle='#fff';g.font='20px sans-serif';g.fillText('Fenix',5,30);return c.toDataURL()})()`;
   try {
+    // Licencias: sin clave no se navega
+    const L = F.licencia, c2 = require('crypto'), par = c2.generateKeyPairSync('ed25519'), DIA = 86400e3, hoyD = Math.floor((Date.now() - 5 * 3600e3 - Date.UTC(2020, 0, 1)) / DIA);
+    L.prueba.publica(par.publicKey.export({ type: 'spki', format: 'der' }).subarray(-32).toString('hex')); L.urlHora = 'http://hora.prueba:8099/hora';
+    const firmar = (eq, d, k = par.privateKey) => { const b = Buffer.alloc(16); b[0] = 1; b.write(eq, 1, 'latin1'); b.writeUInt16BE(d, 13); return 'FENIX' + L.prueba.a32(Buffer.concat([b, c2.sign(null, b, k)])); };
+    const falla = async (t) => { try { await L.activar(t); return ''; } catch (e) { return e.message; } };
+    ver('sin licencia abre la página de activación', await hasta(() => F.activa && F.activa.wc.getTitle() === 'Licencia')); await cap('licencia');
+    F.ir('http://uno.prueba:8099/gratis'); await espera(700); ver('sin licencia no navega', F.activa.wc.getURL().startsWith('fenix://licencia') && !visitas.some((v) => v.includes('gratis')), visitas);
+    F.activa.wc.loadURL('http://uno.prueba:8099/gratis2').catch(() => {}); await espera(900); ver('ni cargando la dirección directamente', !visitas.some((v) => v.includes('gratis')) && F.activa.wc.getURL().startsWith('fenix://licencia'), F.activa.wc.getURL());
+    const EQ = L.prueba.equipo, buena = firmar(EQ, hoyD + 30); ver('código de equipo estable', /^[0-9A-HJKMNP-TV-Z]{12}$/.test(EQ), EQ);
+    ver('rechaza texto cualquiera', /no es válida/.test(await falla('hola'))); ver('rechaza clave de otro equipo', /otro equipo/.test(await falla(firmar('ABCDEFGH1234', hoyD + 30)))); ver('rechaza clave vencida', /venció/.test(await falla(firmar(EQ, hoyD - 1))));
+    ver('rechaza clave falsificada', /no es válida/.test(await falla(firmar(EQ, hoyD + 999, c2.generateKeyPairSync('ed25519').privateKey)))); ver('rechaza clave modificada', /no es válida/.test(await falla(buena.slice(0, 30) + (buena[30] === '0' ? '1' : '0') + buena.slice(31)))); ver('sigue sin licencia', !L.valida());
+    await F.ACC.licenciaActivar(' ' + buena.toLowerCase().replace(/(.{20})/g, '$1\n') + ' '); ver('activa una clave buena, aunque venga partida', L.valida() && L.estado().dias >= 30, JSON.stringify(L.estado()));
     await hasta(() => F.activa && F.activa.wc.getTitle() === 'Nueva pestaña'); await cap('inicio');
     ver('dirección con dominio', F.resolver('ejemplo.com/a') === 'https://ejemplo.com/a'); ver('texto va al buscador', F.resolver('qué es un fénix').startsWith('https://duckduckgo.com/?q=')); ver('localhost', F.resolver('localhost:3000') === 'http://localhost:3000');
     ver('carga una web', await ir('http://uno.prueba:8099/a')); await hasta(() => js('window.marco'));
@@ -44,6 +58,17 @@ module.exports = (F) => app.whenReady().then(async () => {
     for (let i = 0; i < 12; i++) { F.ORDENES.privada(); F.ir('http://tres.prueba:8099/p' + i); await espera(40 + i * 12); F.ORDENES.cerrar(F.activa.id); await espera(60); } await hasta(vacia, 5000); await espera(1500); ver('privada limpia aunque se cierre cargando', await vacia(), JSON.stringify(await F.sesiones()[1].cookies.get({})));
     F.sesiones()[0].on('will-download', (_e, i) => i.setSavePath(path.join(app.getPath('userData'), 'hola.txt'))); F.activa.wc.downloadURL('http://uno.prueba:8099/archivo'); ver('descarga', await hasta(() => F.ACC.descargas()[0]?.estado === 'lista'));
     F.ir('http://uno.prueba:1/'); ver('página de error', await hasta(() => F.activa.wc.getURL().startsWith('fenix://error'))); await cap('error');
+
+    // Vencimiento y trampas con el reloj
+    const D = F.almacen.datos, guardada = D.licencia; D.licencia = { tipo: 'equipo', clave: firmar(EQ, hoyD + 1).slice(5) }; L.prueba.revisar(); F.avisarVencimiento(); ver('avisa antes de vencer', /vence en/.test(F.avisoActual()?.texto), F.avisoActual()?.texto); F.responderAviso({ id: F.avisoActual().id });
+    D.relojLicencia = Date.now() + 5 * DIA; L.prueba.revisar(); ver('atrasar el reloj no alarga la licencia', !L.valida() && L.estado().fase === 'vencida'); await hasta(() => F.activa.wc.getTitle() === 'Licencia'); await cap('vencida'); F.ir('http://uno.prueba:8099/zeta'); await espera(500); ver('vencida no navega', !visitas.some((v) => v.includes('/zeta')));
+    await L.comprobar(); ver('la hora de internet corrige el reloj', L.valida() && Math.abs(D.relojLicencia - Date.now()) < 10000, D.relojLicencia - Date.now());
+    D.licencia = { tipo: 'equipo', clave: firmar(EQ, 65535).slice(5) }; L.prueba.revisar(); ver('clave sin vencimiento', L.valida() && L.estado().vence === null);
+    // Tienda en línea simulada
+    Object.assign(L.conf, { tienda: 77, producto: 5 }); L.api = 'http://tienda.prueba:8099/licencias/'; const KT = '38b1460a-5104-4067-a91d-77b872934d51';
+    tienda.store = 78; ver('rechaza claves de otra tienda', /otro producto/.test(await falla(KT))); tienda.store = 77; tienda.usada = true; ver('rechaza clave usada en otro equipo', /otro equipo/.test(await falla(KT))); tienda.usada = false; D.licencia = null; L.prueba.revisar(); await L.activar(KT); ver('activa clave de la tienda', L.valida() && D.licencia.tipo === 'tienda');
+    D.licencia.visto -= 4 * DIA; L.prueba.revisar(); ver('sin comprobar varios días se detiene', L.estado().fase === 'comprobar'); await L.comprobar(); ver('al comprobar vuelve', L.valida()); tienda.valida = false; await L.comprobar(); ver('suscripción cancelada deja de servir', !L.valida());
+    tienda.valida = true; await L.comprobar(); await L.quitar(); ver('libera la clave', !D.licencia && tienda.liberada); Object.assign(L.conf, { tienda: 0, producto: 0 }); D.licencia = guardada; L.prueba.revisar(); ver('queda activa para seguir', L.valida()); await espera(300);
 
     // Antideteck 2.0
     const B = F.antid; ver('reconoce la empresa', B.rastreador('https://static.hotjar.com/x.js', 'ejemplo.com', {}) === 'Hotjar'); ver('no bloquea al propio sitio', !B.rastreador('https://cdn.taboola.com/x', 'www.taboola.com', {}));
@@ -85,7 +110,7 @@ module.exports = (F) => app.whenReady().then(async () => {
     await F.ACC.vpnGuardar({ id: idm, tipo: 'pais', host: '127.0.0.1', puerto: 8098, usuario: 'ana', clave: 'buena', pais: 'jp' }); await F.vpn.conectar(F.elegido());
     ver('conecta por país', F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'JP', JSON.stringify(F.vpn.estado));
     F.ir('http://tienda.inventada/h'); await hasta(() => js('typeof T === "object" && document.body.innerText.includes("por JP")')); const T = await js('T'); ver('hora e idioma del país', T[0] === -540 && T[1] === 'Asia/Tokyo' && T[2] === 'ja-JP', JSON.stringify(T)); ver('cabecera de idioma', /^ja-JP/.test(cab['px/h']['accept-language']), cab['px/h']['accept-language']);
-    const D = await js('[new Date("2026-06-01T00:00:00Z").getHours(), String(new Date(0)), new Date() instanceof Date, Date.toString().includes("native"), (()=>{const f=document.createElement("iframe");document.body.append(f);return new f.contentWindow.Date(0).getHours()})()]'); ver('fechas coherentes, también en marcos vacíos', D[0] === 9 && D[1].includes('GMT+0900') && D[2] && D[3] && D[4] === 9, JSON.stringify(D));
+    const FD = await js('[new Date("2026-06-01T00:00:00Z").getHours(), String(new Date(0)), new Date() instanceof Date, Date.toString().includes("native"), (()=>{const f=document.createElement("iframe");document.body.append(f);return new f.contentWindow.Date(0).getHours()})()]'); ver('fechas coherentes, también en marcos vacíos', FD[0] === 9 && FD[1].includes('GMT+0900') && FD[2] && FD[3] && FD[4] === 9, JSON.stringify(FD));
     F.ORDENES.interna('vpn'); await hasta(() => js('!!document.querySelector(".pais")')); await cap('paises');
     await F.ACC.vpnPais('co'); await hasta(() => F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'CO'); ver('cambia de país al vuelo', F.vpn.estado.pais === 'CO', JSON.stringify(F.vpn.estado));
     await F.vpn.desconectar(); await ir('http://uno.prueba:8099/tz'); ver('al desconectar vuelve tu hora', (await js('Intl.DateTimeFormat().resolvedOptions().timeZone')) === Intl.DateTimeFormat().resolvedOptions().timeZone); F.ORDENES.interna('antideteck'); await hasta(() => js('document.querySelectorAll("table tr").length > 0')); await cap('quien'); await F.ACC.vpnOlvidar(idm); ver('quitar servidor', !F.almacen.leerVpn().lista.length);

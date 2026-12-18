@@ -124,11 +124,12 @@ class Navegador : Activity() {
     Vpn.alCambiar = { e -> actual?.cambioVpn(e) }
     Descargas.alCambiar = { d, fin -> actual?.let { n -> n.avisarPaginas("descargas"); if (fin && d.estado == "lista") n.avisar(Aviso("${d.nombre} se descargó.", "Abrir", "Cerrar", si = { _, _ -> n.abrirDescarga(d) }), 9000) else if (fin && d.estado == "fallida") n.decir("Falló la descarga de ${d.nombre}") } }
     Actualizador.alCambiar = { actual?.let { n -> n.avisarPaginas("ajustes"); if (Actualizador.fase == "lista") n.avisar(Aviso("La versión ${Actualizador.version} está lista.", "Instalar", "Después", si = { _, _ -> Actualizador.instalar() })) } }
-    Vpn.alAbrir()
-    val previas = if (Datos.aj("restaurar")) Datos.json.getJSONArray("sesion").textos() else emptyList()
+    Licencia.iniciar(); Licencia.alCambiar = { actual?.cambioLicencia() }
+    if (Licencia.valida) Vpn.alAbrir()
+    val previas = if (Datos.aj("restaurar") && Licencia.valida) Datos.json.getJSONArray("sesion").textos() else emptyList()
     previas.forEach { pestanas += Pestana(this, false, it).apply { url = it } }
-    if (!abrirIntent(intent)) { if (pestanas.isEmpty()) nueva() else activar(pestanas.getOrElse(Datos.json.optInt("sesionActiva")) { pestanas.last() }) }
-    Actualizador.buscar()
+    if (!Licencia.valida) nuevaPestana("licencia", false) else if (!abrirIntent(intent)) { if (pestanas.isEmpty()) nueva() else activar(pestanas.getOrElse(Datos.json.optInt("sesionActiva")) { pestanas.last() }) }
+    Actualizador.buscar(); principal.postDelayed({ Licencia.comprobar(); avisarVencimiento() }, 4000)
   }
   override fun onNewIntent(i: Intent) { super.onNewIntent(i); abrirIntent(i) }
   private fun abrirIntent(i: Intent?): Boolean {
@@ -136,9 +137,10 @@ class Navegador : Activity() {
     nuevaPestana(resolver(u), false); return true
   }
   override fun onPause() { super.onPause(); guardarSesion(); Datos.guardarYa(); if (Build.VERSION.SDK_INT >= 26) CookieManager.getInstance().flush() }
-  override fun onResume() { super.onResume(); if (::raiz.isInitialized) Actualizador.buscar() }
+  override fun onResume() { super.onResume(); if (::raiz.isInitialized) { Actualizador.buscar(); Licencia.revisar() } }
   override fun onDestroy() { if (actual === this) actual = null; pestanas.toList().forEach { it.cerrar() }; if (pestanas.any { it.privada }) Privado.terminar(); super.onDestroy() }
   fun guardarSesion() {
+    if (!Licencia.valida) return // no perder las pestañas guardadas mientras renueva
     val l = pestanas.filter { !it.privada && it.visible.startsWith("http") }
     Datos.json.put("sesion", JSONArray(l.take(50).map { it.visible })); Datos.json.put("sesionActiva", l.indexOf(activa).coerceAtLeast(0)); Datos.guardar()
   }
@@ -277,6 +279,20 @@ class Navegador : Activity() {
   }
   fun avisarPaginas(q: String) = pestanas.forEach { if (it.viva) it.avisarPagina(q) }
 
+  // ---------- Licencia ----------
+  private fun cambioLicencia() {
+    avisarPaginas("licencia")
+    if (Licencia.valida) pestanas.find { it.interna == "licencia" }?.abrirInterna("inicio") else { if (Vpn.activa) Vpn.desconectar(); abrirInterna("licencia") }
+    pintarPronto()
+  }
+  fun avisarVencimiento() {
+    val d = Licencia.estado().let { if (it.valida) it.dias else null } ?: return; if (d > 3 || avisoGlobal != null) return
+    avisar(Aviso(if (d <= 1) "Tu licencia vence en menos de 24 horas." else "Tu licencia vence en $d días.", "Renovar", "Después", si = { _, _ -> abrirInterna("licencia") }))
+  }
+  /** Se abre fuera de Fénix, que sin licencia no puede navegar. */
+  fun abrirFuera(u: String) = try { startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW, Uri.parse(u)), null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(this, Navegador::class.java)))) } catch (e: Exception) { decir("No hay ninguna aplicación para abrirlo.") }
+  fun copiarCodigo(t: String) = copiar(t)
+
   // ---------- VPN y protección ----------
   private var protegida = false
   private fun cambioVpn(e: Vpn.Estado) {
@@ -303,7 +319,7 @@ class Navegador : Activity() {
       i("Traducir al español", web) { nuevaPestana("https://translate.google.com/translate?sl=auto&tl=es&u=" + Uri.encode(p.visible), p.privada, p) }
       i("Compartir", web) { compartir(p.visible) }; i("Imprimir o guardar PDF", web) { getSystemService(PrintManager::class.java).print(p.titulo.ifEmpty { "Página" }, p.web.createPrintDocumentAdapter("pagina"), PrintAttributes.Builder().build()) }
       i(if (p.escritorio) "Versión para móvil" else "Versión de escritorio", web) { p.cambiarEscritorio() }
-      i("Ajustes") { abrirInterna("ajustes") }; show()
+      i("Licencia") { abrirInterna("licencia") }; i("Ajustes") { abrirInterna("ajustes") }; show()
     }
   }
   private fun compartir(u: String) = startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, u), null))

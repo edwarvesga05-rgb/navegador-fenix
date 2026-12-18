@@ -1,6 +1,6 @@
 {
   "name": "navegador-fenix",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Navegador Fénix: navegador sobre Chromium con VPN y protección contra huella digital",
   "main": "src/main.js",
   "scripts": {
@@ -12,7 +12,7 @@
   "author": "Navegador Fenix",
   "license": "UNLICENSED",
   "devDependencies": {
-    "electron": "^45.8.1",
+    "electron": "45.8.2",
     "electron-builder": "^26.18.0"
   },
   "productName": "Navegador Fenix",
@@ -77,6 +77,35 @@
         {
           "from": "bin/linux-x64",
           "to": "linux-x64"
+        }
+      ]
+    },
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "src/ui/icono-mac.png",
+      "identity": null,
+      "extraResources": [
+        {
+          "from": "bin/darwin-${arch}",
+          "to": "darwin-${arch}"
+        }
+      ],
+      "extendInfo": {
+        "CFBundleDevelopmentRegion": "es",
+        "NSCameraUsageDescription": "Una página que abriste quiere usar la cámara.",
+        "NSMicrophoneUsageDescription": "Una página que abriste quiere usar el micrófono."
+      },
+      "protocols": [
+        {
+          "name": "Web",
+          "schemes": [
+            "http",
+            "https"
+          ],
+          "role": "Viewer"
         }
       ]
     }

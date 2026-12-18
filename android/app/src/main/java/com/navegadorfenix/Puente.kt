@@ -7,9 +7,10 @@ import org.json.JSONObject
 class Puente(private val nav: Navegador) {
   fun atender(p: Pestana, m: JSONObject, responder: (JSONObject) -> Unit) {
     val ok = { r: Any? -> enPrincipal { responder(JSONObject().put("ok", r ?: JSONObject.NULL)) } }
-    try { accion(p, m.getString("accion"), m.opt("datos"), ok) } catch (e: Exception) { responder(JSONObject().put("error", e.message ?: "Error")) }
+    val fallar = { e: String -> enPrincipal { responder(JSONObject().put("error", e)) } }
+    try { accion(p, m.getString("accion"), m.opt("datos"), ok, fallar) } catch (e: Exception) { responder(JSONObject().put("error", e.message ?: "Error")) }
   }
-  private fun accion(p: Pestana, a: String, d: Any?, ok: (Any?) -> Unit) {
+  private fun accion(p: Pestana, a: String, d: Any?, ok: (Any?) -> Unit, fallar: (String) -> Unit) {
     val o = d as? JSONObject ?: JSONObject(); val j = Datos.json; val id = (d as? Number)?.toInt() ?: o.optInt("id")
     when (a) {
       "datos" -> ok(datos())
@@ -27,7 +28,13 @@ class Puente(private val nav: Navegador) {
       "vpnGuardar" -> ok(Datos.guardarServidor(Vpn.validar(o), o.optInt("id")))
       "vpnPais" -> { Datos.elegido()?.takeIf { it.optString("tipo") == "pais" }?.let { c -> Datos.guardarServidor(Vpn.validar(c.put("pais", d as String)), c.getInt("id")) }; ok(null) }
       "vpnOlvidar" -> { val v = Datos.vpn(); if (v.optInt("elegido") == id && Vpn.activa) Vpn.desconectar(); val l = v.getJSONArray("lista").objetos().filter { it.getInt("id") != id }; v.put("lista", JSONArray(l)); if (v.optInt("elegido") == id) v.put("elegido", l.firstOrNull()?.getInt("id") ?: 0); Datos.ponerVpn(v); ok(null) }
-      "vpnConectar" -> { if (id > 0) Datos.ponerVpn(Datos.vpn().put("elegido", id)); Vpn.conectar(Datos.elegido() ?: throw Exception("Primero agrega un servidor.")); ok(null) }
+      "licencia" -> ok(Licencia.estado().json())
+      "licenciaActivar" -> Licencia.activar(d as? String ?: "") { e -> enPrincipal { if (e == null) ok(Licencia.estado().json()) else fallar(e) } }
+      "licenciaQuitar" -> Licencia.quitar { e -> enPrincipal { if (e == null) ok(null) else fallar(e) } }
+      "licenciaComprobar" -> Licencia.comprobar { ok(null) }
+      "licenciaCopiar" -> { nav.copiarCodigo(Licencia.estado().equipo); ok(null) }
+      "licenciaPedir" -> { val c = Licencia.conf; if (d == "tarjeta" && c.optString("comprar").startsWith("https:")) nav.abrirFuera(c.getString("comprar")) else if (d == "whatsapp") c.optString("whatsapp").filter { it.isDigit() }.takeIf { it.isNotEmpty() }?.let { nav.abrirFuera("https://wa.me/$it?text=" + android.net.Uri.encode("Hola, quiero activar Navegador Fénix. Mi código de equipo es " + Licencia.estado().equipo)) }; ok(null) }
+      "vpnConectar" -> { if (!Licencia.valida) throw Exception("Activa tu licencia para usar la VPN."); if (id > 0) Datos.ponerVpn(Datos.vpn().put("elegido", id)); Vpn.conectar(Datos.elegido() ?: throw Exception("Primero agrega un servidor.")); ok(null) }
       "vpnDesconectar" -> { Vpn.desconectar(); ok(null) }
       "olvidarRastreador" -> { synchronized(Datos) { j.getJSONObject("aprendidos").remove(d as String); j.getJSONArray("noAprender").put(d) }; Datos.guardar(); ok(null) }
       "borrarDatos" -> { synchronized(Datos) { j.put("historial", JSONArray()); j.put("observados", JSONObject()) }; Datos.guardar(); nav.borrarWeb(); ok(null) }

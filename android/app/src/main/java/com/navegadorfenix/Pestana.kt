@@ -117,6 +117,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   }
 
   fun ir(u: String) {
+    if (!Licencia.valida && paginaInterna(u) == null) return abrirInterna("licencia") // sin licencia no se navega
     anterior = url; permiso = paginaInterna(u) != null; fallo = ""; pendiente = null; url = u; cargando = true
     web.loadUrl(u)
   }
@@ -138,6 +139,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
     override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
       val u = r.url.toString()
       if (r.url.host?.endsWith(INTERNO) == true) return servir(r)
+      if (!Licencia.valida) { if (r.isForMainFrame) enPrincipal { abrirInterna("licencia") }; return if (r.isForMainFrame) WebResourceResponse(null, null, 204, "Nada", emptyMap(), null) else vacia }
       if (r.isForMainFrame) synchronized(empresas) { empresas.clear() } // aquí y no en onPageStarted, que puede llegar después de los primeros bloqueos
       if (r.isForMainFrame || !(u.startsWith("http:") || u.startsWith("https:"))) return null
       val sitio = Bloqueador.host(url)
@@ -199,7 +201,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
 
   companion object {
     private var cuenta = 0
-    val PAGINAS = linkedMapOf("inicio" to "Nueva pestaña", "favoritos" to "Favoritos", "historial" to "Historial", "descargas" to "Descargas", "vpn" to "VPN Fénix", "antideteck" to "Antideteck Fénix", "ajustes" to "Ajustes", "claves" to "Contraseñas", "error" to "No se pudo abrir")
+    val PAGINAS = linkedMapOf("inicio" to "Nueva pestaña", "favoritos" to "Favoritos", "historial" to "Historial", "descargas" to "Descargas", "vpn" to "VPN Fénix", "antideteck" to "Antideteck Fénix", "ajustes" to "Ajustes", "claves" to "Contraseñas", "licencia" to "Licencia", "error" to "No se pudo abrir")
     private fun activo(n: String) = Datos.app.assets.open(n).bufferedReader().use { it.readText() }
     private val HUELLA_JS by lazy { activo("huella.js") }
     private val CLAVES_JS by lazy { activo("claves.js") }

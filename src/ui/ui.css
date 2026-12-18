@@ -3,7 +3,7 @@ body{--vino:#14261a;--ceniza:#edf0e6;--tinta:#18241b;--suave:#5b6a5d;--brasa:#8f
 svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none;display:block}svg[hidden]{display:none}
 button{font:inherit;color:inherit;border:0;background:none;display:flex;align-items:center;justify-content:center;gap:6px;height:32px;min-width:32px;border-radius:8px;flex:none}
 button:disabled{opacity:.35}:focus-visible{outline:2px solid var(--brasa);outline-offset:-2px}
-#tira{height:40px;display:flex;align-items:end;padding-left:8px;-webkit-app-region:drag;width:env(titlebar-area-width,100%);margin-left:env(titlebar-area-x,0)}
+#tira{height:40px;display:flex;align-items:end;padding-left:8px;-webkit-app-region:drag;padding-right:146px}.darwin #tira{padding:0 8px 0 84px}
 #pestanas{display:flex;min-width:0;height:34px}
 .p{-webkit-app-region:no-drag;display:flex;align-items:center;gap:8px;width:210px;min-width:44px;flex:0 1 210px;height:34px;padding:0 5px 0 11px;border-radius:9px 9px 0 0;color:#d5dcc8;position:relative}
 .p:hover{background:#27452f}.p.activa{background:var(--ceniza);color:var(--tinta)}
