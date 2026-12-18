@@ -1,0 +1,66 @@
+[
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_estrella.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_estrella.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_atras.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_atras.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_adelante.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_adelante.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_menu.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_menu.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_llave.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_llave.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_x.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_x.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "com.navegadorfenix.app-main-5:/mipmap-xxxhdpi/ic_launcher.png"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable-nodpi_ave.png.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable-nodpi/ave.png"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_casa.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_casa.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_recargar.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_recargar.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_escudo.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_escudo.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable-nodpi_ic_fondo.png.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable-nodpi/ic_fondo.png"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_huella.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_huella.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/mipmap-anydpi_ic_launcher.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/mipmap-anydpi/ic_launcher.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_bajar.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_bajar.xml"
+    },
+    {
+        "merged": "com.navegadorfenix.app-release-4:/drawable_ic_mas.xml.flat",
+        "source": "com.navegadorfenix.app-main-5:/drawable/ic_mas.xml"
+    }
+]

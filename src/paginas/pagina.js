@@ -40,10 +40,12 @@ const P = {
   async inicio() {
     const d = await pedir('datos'), q = el('input', { placeholder: 'Busca en la web', 'aria-label': 'Busca en la web', autocomplete: 'off' });
     document.title = 'Nueva pestaña';
-    pintar(el('img', { className: 'ave', src: '/logo.webp', alt: '' }), el('h1', {}, 'Navegador Fénix'),
+    const ave = el('img', { className: 'ave', src: '/logo.webp', alt: '' }), marco = el('div', { className: 'marco' }, ave);
+    pintar(marco, el('h1', {}, 'Navegador Fénix'),
       el('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) pedir('buscar', q.value); } }, q, el('button', { className: 'pri' }, 'Buscar')),
       d.favoritos.length ? el('div', { className: 'sitios' }, d.favoritos.slice(0, 10).map((f) => el('a', { href: f.url, title: f.url }, f.titulo))) : null,
       el('p', { className: 'pie' }, { conectada: `VPN conectada${d.vpn.pais ? ' en ' + d.vpn.pais : ''}`, conectando: 'VPN conectando…', error: 'VPN caída: navegación bloqueada' }[d.vpn.fase] || 'VPN apagada', ' · ', d.ajustes.antidetect ? 'Antideteck activado' : 'Antideteck desactivado', ' · ', `${d.bloqueados} rastreadores bloqueados en esta sesión`));
+    if (d.ajustes.animar) fuego.encender(ave, marco);
   },
   async favoritos() {
     const { favoritos: f } = await pedir('datos');
@@ -120,7 +122,7 @@ const P = {
     const d = await pedir('datos'), s = el('select', { id: 'bus', onchange: () => pedir('ajuste', { clave: 'buscador', valor: s.value }) }, d.buscadores.map((b) => el('option', { value: b.id }, b.nombre))); s.value = d.ajustes.buscador; const msgImp = el('p', { role: 'status' });
     pintar(titulo('Ajustes'), el('div', { className: 'fila' }, el('label', { className: 'c', htmlFor: 'bus' }, 'Buscador'), s), 
       el('div', { className: 'fila' }, el('div', { className: 'c' }, 'VPN Fénix y Antideteck Fénix', el('small', {}, 'Cada uno tiene su propia página.')), el('a', { href: 'fenix://vpn/' }, 'VPN'), el('a', { href: 'fenix://antideteck/' }, 'Antideteck')),
-      interruptor('restaurar', d, 'Continuar donde lo dejaste', 'Abre las pestañas de la última vez. Las privadas no se guardan.'),
+      interruptor('animar', d, 'Animar la página de inicio', 'Fuego en el logo, brasas y humo. Desactívalo para ahorrar batería.'), interruptor('restaurar', d, 'Continuar donde lo dejaste', 'Abre las pestañas de la última vez. Las privadas no se guardan.'),
       el('div', { className: 'fila' }, el('div', { className: 'c' }, 'Contraseñas', el('small', {}, 'Guardadas en este equipo.')), el('a', { href: 'fenix://claves/' }, 'Administrar')),
       el('h2', {}, 'Actualizaciones'), actualizacion(d),
       el('h2', {}, 'Traer datos de Chrome'), el('p', { className: 'suave' }, 'En Chrome, exporta los favoritos desde su administrador (archivo HTML) y las contraseñas desde su gestor (archivo CSV).'), msgImp, el('div', { className: 'acc' }, el('button', { onclick: async () => { try { const n = await pedir('importarFavoritos'); if (n !== null) msgImp.textContent = n ? `${n} favoritos importados.` : 'No había favoritos nuevos.'; } catch (x) { msgImp.textContent = x.message; } } }, 'Importar favoritos'), el('a', { href: 'fenix://claves/' }, 'Importar contraseñas')),
