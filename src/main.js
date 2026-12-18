@@ -135,10 +135,10 @@ function abrir(url = 'fenix://inicio/', { esPrivada = false, segundoPlano = fals
   if (!segundoPlano || !activa) activar(p); else avisar();
   return p;
 }
-async function traerIcono(ses, u) {
+async function traerIcono(ses, u) { // sin cookies: un icono no debe identificar ni dejar rastro
   if (!u) return ''; if (u.startsWith('data:image/')) return u;
   try {
-    const r = await ses.fetch(u, { signal: AbortSignal.timeout(8000) }), t = r.headers.get('content-type') || '';
+    const r = await ses.fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(8000) }), t = r.headers.get('content-type') || '';
     const b = Buffer.from(await r.arrayBuffer());
     return r.ok && b.length < 200000 && /^image\//.test(t) ? `data:${t.split(';')[0]};base64,${b.toString('base64')}` : '';
   } catch { return ''; }
