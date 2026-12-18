@@ -141,6 +141,7 @@ object Vpn {
           pedido.isNotEmpty() && pais.isNotEmpty() && pais.lowercase() != pedido -> "El servidor te dio una IP de otro país. Vuelve a conectar o prueba con otro."
           else -> "" }))
       } catch (e: Exception) {
+        if (rechazo.isEmpty()) Thread.sleep(400) // el motivo del servidor llega por otro hilo
         if (mio == turno.get()) fallo(rechazo.ifEmpty { if (e is java.io.IOException || e.message == "comprobación") "El servidor no respondió. Revisa la configuración o prueba con otro." else e.message ?: "Error" })
       }
     }

@@ -138,6 +138,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
     override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
       val u = r.url.toString()
       if (r.url.host?.endsWith(INTERNO) == true) return servir(r)
+      if (r.isForMainFrame) synchronized(empresas) { empresas.clear() } // aquí y no en onPageStarted, que puede llegar después de los primeros bloqueos
       if (r.isForMainFrame || !(u.startsWith("http:") || u.startsWith("https:"))) return null
       val sitio = Bloqueador.host(url)
       if (Datos.aj("bloqueador")) Bloqueador.rastreador(u, sitio)?.let { e -> synchronized(empresas) { empresas[e] = (empresas[e] ?: 0) + 1 }; nav.bloqueadosSesion++; enPrincipal { nav.pintarPronto() }; return vacia }
@@ -165,7 +166,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
       if (r.isForMainFrame || r.hasGesture()) nav.abrirApp(this@Pestana, u); return true
     }
     override fun onPageStarted(v: WebView, u: String, i: Bitmap?) {
-      anterior = ""; url = u; cargando = true; icono = null; titulo = ""; synchronized(empresas) { empresas.clear() }
+      anterior = ""; url = u; cargando = true; icono = null; titulo = ""
       if (paginaInterna(u) != "error") fallo = ""
       if (paginaInterna(u) == null) permiso = false
       nav.pintarPronto()
