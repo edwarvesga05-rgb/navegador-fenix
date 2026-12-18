@@ -68,13 +68,16 @@ class PruebaCompleta {
   @Test fun todo() {
     servir(P, false); servir(PX, true); val A = "http://127.0.0.1:$P"
     ctx.startActivity(Intent(ctx, Navegador::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); hasta { Navegador.actual != null }
-    // Licencias: la prueba firma con Ed25519 de Android 13+
-    val kp = java.security.KeyPairGenerator.getInstance("Ed25519").generateKeyPair(); val hoyD = ((System.currentTimeMillis() - 5 * 3600_000L - 1577836800000L) / 86400_000L).toInt()
-    fun firmar(eq: String, d: Int): String { val b = ByteArray(16); b[0] = 1; eq.toByteArray().copyInto(b, 1); b[13] = (d shr 8).toByte(); b[14] = d.toByte(); val f = java.security.Signature.getInstance("Ed25519").run { initSign(kp.private); update(b); sign() }; return "FENIX" + Licencia.a32(b + f) }
+    // Licencias: la prueba firma con su propia clave de ensayo
+    val semilla = ByteArray(32) { (it * 7 + 1).toByte() }; val sha = { b: ByteArray -> java.security.MessageDigest.getInstance("SHA-512").digest(b) }; val h0 = sha(semilla); val esc = Ed25519.le(h0.copyOf(32).also { it[0] = (it[0].toInt() and 248).toByte(); it[31] = ((it[31].toInt() and 127) or 64).toByte() })
+    fun num(n: java.math.BigInteger) = ByteArray(32).also { o -> n.toByteArray().reversed().take(32).forEachIndexed { i, x -> o[i] = x } }
+    fun punto(p: Ed25519.Pt): ByteArray { val zi = p.z.modInverse(Ed25519.P); val x = p.x.multiply(zi).mod(Ed25519.P); return num(p.y.multiply(zi).mod(Ed25519.P)).also { if (x.testBit(0)) it[31] = (it[31].toInt() or 128).toByte() } }
+    val pub = punto(Ed25519.por(esc, Ed25519.B)); val hoyD = ((System.currentTimeMillis() - 5 * 3600_000L - 1577836800000L) / 86400_000L).toInt()
+    fun firmar(eq: String, d: Int): String { val b = ByteArray(16); b[0] = 1; eq.toByteArray().copyInto(b, 1); b[13] = (d shr 8).toByte(); b[14] = d.toByte(); val rr = Ed25519.le(sha(h0.copyOfRange(32, 64) + b)).mod(Ed25519.L); val R = punto(Ed25519.por(rr, Ed25519.B)); val f = R + num(Ed25519.le(sha(R + pub + b)).multiply(esc).add(rr).mod(Ed25519.L)); return "FENIX" + Licencia.a32(b + f) }
     fun activar(t: String): String? { var r: String? = "?"; val l = CountDownLatch(1); Licencia.activar(t) { r = it; l.countDown() }; l.await(20, TimeUnit.SECONDS); return r }
     ver("sin licencia pide activar", hasta(30000) { ui { nav.activa!!.interna } == "licencia" && "Activa Navegador" in js("document.querySelector('.estado b')?.textContent") }, js("document.body.innerText")); captura("0-licencia")
     ui { nav.ir("$A/gratis") }; ui { nav.activa!!.web.loadUrl("$A/gratis2") }; Thread.sleep(1500); ver("sin licencia no navega", pedidos.none { "gratis" in it.first } && ui { nav.activa!!.interna } == "licencia", pedidos.map { it.first })
-    ver("rechaza una clave ajena a la firma real", "no es válida" in activar(firmar(Licencia.equipo, hoyD + 30)).orEmpty()); Licencia.publica = kp.public.encoded.takeLast(32).joinToString("") { "%02x".format(it) }
+    ver("rechaza una clave ajena a la firma real", "no es válida" in activar(firmar(Licencia.equipo, hoyD + 30)).orEmpty()); Licencia.publica = pub.joinToString("") { "%02x".format(it) }
     ver("comprueba una firma Ed25519 hecha fuera de Android", Ed25519.verificar(hex(ARG("pub")), hex(ARG("msg")), hex(ARG("sig")))); ver("y alterada no", !Ed25519.verificar(hex(ARG("pub")), hex(ARG("msg")).also { it[14] = 9 }, hex(ARG("sig"))))
     ver("rechaza otro equipo y vencidas", "otro equipo" in activar(firmar("ABCDEFGH1234", hoyD + 30)).orEmpty() && "venció" in activar(firmar(Licencia.equipo, hoyD - 1)).orEmpty())
     ver("activa una clave buena", activar(firmar(Licencia.equipo, hoyD + 30).lowercase().chunked(20).joinToString("\n")) == null && Licencia.valida, Licencia.estado())

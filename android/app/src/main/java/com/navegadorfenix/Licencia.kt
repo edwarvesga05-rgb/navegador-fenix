@@ -105,12 +105,12 @@ object Licencia {
 /** Comprobación de firmas Ed25519 (RFC 8032). Android solo la trae desde la versión 13. */
 object Ed25519 {
   private val DOS = BigInteger.valueOf(2) // BigInteger.TWO no existe en Android antiguos
-  private fun n(s: String) = BigInteger(s); private val P = DOS.pow(255) - n("19"); private val L = DOS.pow(252) + n("27742317777372353535851937790883648493")
+  private fun n(s: String) = BigInteger(s); internal val P = DOS.pow(255) - n("19"); internal val L = DOS.pow(252) + n("27742317777372353535851937790883648493")
   private val D = (n("-121665") * n("121666").modInverse(P)).mod(P); private val I = DOS.modPow((P - BigInteger.ONE) / n("4"), P)
-  private class Pt(val x: BigInteger, val y: BigInteger, val z: BigInteger, val t: BigInteger)
+  internal class Pt(val x: BigInteger, val y: BigInteger, val z: BigInteger, val t: BigInteger)
   private fun sumar(a: Pt, b: Pt): Pt { val q = ((a.y - a.x) * (b.y - b.x)).mod(P); val r = ((a.y + a.x) * (b.y + b.x)).mod(P); val c = (a.t * DOS * D * b.t).mod(P); val d = (a.z * DOS * b.z).mod(P); val e = r - q; val f = d - c; val g = d + c; val h = r + q; return Pt((e * f).mod(P), (g * h).mod(P), (f * g).mod(P), (e * h).mod(P)) }
-  private fun por(k: BigInteger, p: Pt): Pt { var r = Pt(BigInteger.ZERO, BigInteger.ONE, BigInteger.ONE, BigInteger.ZERO); for (i in k.bitLength() - 1 downTo 0) { r = sumar(r, r); if (k.testBit(i)) r = sumar(r, p) }; return r }
-  private fun le(b: ByteArray) = BigInteger(1, b.reversedArray())
+  internal fun por(k: BigInteger, p: Pt): Pt { var r = Pt(BigInteger.ZERO, BigInteger.ONE, BigInteger.ONE, BigInteger.ZERO); for (i in k.bitLength() - 1 downTo 0) { r = sumar(r, r); if (k.testBit(i)) r = sumar(r, p) }; return r }
+  internal fun le(b: ByteArray) = BigInteger(1, b.reversedArray())
   private fun punto(b: ByteArray): Pt? {
     val v = le(b); val signo = v.testBit(255); val y = v.clearBit(255); if (y >= P) return null
     val y2 = (y * y).mod(P); val x2 = ((y2 - BigInteger.ONE) * (D * y2 + BigInteger.ONE).modInverse(P)).mod(P)
@@ -118,7 +118,7 @@ object Ed25519 {
     if (x.signum() == 0 && signo) return null; if (x.testBit(0) != signo) x = P - x
     return Pt(x, y, BigInteger.ONE, (x * y).mod(P))
   }
-  private val B: Pt by lazy { punto(ByteArray(32) { if (it == 0) 0x58 else 0x66 })!! }
+  internal val B: Pt by lazy { punto(ByteArray(32) { if (it == 0) 0x58 else 0x66 })!! }
   fun verificar(clave: ByteArray, m: ByteArray, firma: ByteArray): Boolean {
     if (clave.size != 32 || firma.size != 64) return false
     val a = punto(clave) ?: return false; val r = punto(firma.copyOf(32)) ?: return false; val s = le(firma.copyOfRange(32, 64)); if (s >= L) return false
