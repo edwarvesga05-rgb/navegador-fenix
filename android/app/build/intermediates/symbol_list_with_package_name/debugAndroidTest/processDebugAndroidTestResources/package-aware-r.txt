@@ -1,3 +1,0 @@
-com.navegadorfenix.test
-style WhiteBackgroundDialogTheme
-style WhiteBackgroundTheme

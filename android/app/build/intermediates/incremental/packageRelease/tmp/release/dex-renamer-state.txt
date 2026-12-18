@@ -1,4 +1,0 @@
-#Fri Dec 18 04:52:09 COT 2026
-base.0=/home/claude/navegador-fenix/android/app/build/intermediates/dex/release/mergeDexRelease/classes.dex
-path.0=classes.dex
-renamed.0=classes.dex
