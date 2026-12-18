@@ -1,0 +1,155 @@
+1<?xml version="1.0" encoding="utf-8"?>
+2<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+3    package="com.navegadorfenix"
+4    android:versionCode="1"
+5    android:versionName="0.3.1" >
+6
+7    <uses-sdk
+8        android:minSdkVersion="26"
+9        android:targetSdkVersion="36" />
+10
+11    <uses-permission android:name="android.permission.INTERNET" />
+11-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:2:3-64
+11-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:2:20-62
+12    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+12-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:3:3-76
+12-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:3:20-74
+13    <uses-permission android:name="android.permission.CAMERA" />
+13-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:4:3-62
+13-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:4:20-60
+14    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+14-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:5:3-68
+14-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:5:20-66
+15    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+15-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:6:3-77
+15-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:6:20-75
+16    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+16-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:7:3-80
+16-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:7:20-78
+17
+18    <uses-feature
+18-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:8:3-82
+19        android:name="android.hardware.camera"
+19-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:8:17-55
+20        android:required="false" />
+20-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:8:56-80
+21    <uses-feature
+21-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:9:3-86
+22        android:name="android.hardware.microphone"
+22-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:9:17-59
+23        android:required="false" />
+23-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:9:60-84
+24
+25    <queries>
+25-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:21:3-120
+26        <intent>
+26-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:21:12-110
+27            <action android:name="android.intent.action.VIEW" />
+27-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:22-73
+27-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:30-71
+28
+29            <data android:scheme="https" />
+29-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:191-220
+29-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:197-218
+30        </intent>
+31    </queries>
+32
+33    <application
+33-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:10:3-20:17
+34        android:name="com.navegadorfenix.App"
+34-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:10:16-35
+35        android:allowBackup="false"
+35-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:11:5-32
+36        android:appComponentFactory="androidx.core.app.CoreComponentFactory"
+36-->[androidx.core:core:1.1.0] /root/.gradle/caches/8.14.3/transforms/9096afff54dba48ed037106fc1672828/transformed/core-1.1.0/AndroidManifest.xml:24:18-86
+37        android:debuggable="true"
+38        android:enableOnBackInvokedCallback="false"
+38-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:11:96-139
+39        android:extractNativeLibs="true"
+40        android:icon="@mipmap/ic_launcher"
+40-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:10:69-103
+41        android:label="@string/app_name"
+41-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:10:36-68
+42        android:supportsRtl="true"
+42-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:11:69-95
+43        android:theme="@style/Fenix"
+43-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:10:104-132
+44        android:usesCleartextTraffic="true" >
+44-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:11:33-68
+45        <meta-data
+45-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:12:5-90
+46            android:name="android.webkit.WebView.MetricsOptOut"
+46-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:12:16-67
+47            android:value="true" />
+47-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:12:68-88
+48
+49        <activity
+49-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:13:5-18:16
+50            android:name="com.navegadorfenix.Navegador"
+50-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:13:15-40
+51            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection|colorMode|touchscreen"
+51-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:14:7-190
+52            android:exported="true"
+52-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:13:41-64
+53            android:launchMode="singleTask"
+53-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:13:65-96
+54            android:windowSoftInputMode="adjustResize" >
+54-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:13:97-139
+55            <intent-filter>
+55-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:15:7-210
+56                <action android:name="android.intent.action.MAIN" />
+56-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:15:22-73
+56-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:15:30-71
+57
+58                <category android:name="android.intent.category.LAUNCHER" />
+58-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:15:73-132
+58-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:15:83-130
+59                <category android:name="android.intent.category.APP_BROWSER" />
+59-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:15:132-194
+59-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:15:142-192
+60            </intent-filter>
+61            <intent-filter>
+61-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:7-266
+62                <action android:name="android.intent.action.VIEW" />
+62-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:22-73
+62-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:30-71
+63
+64                <category android:name="android.intent.category.DEFAULT" />
+64-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:73-131
+64-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:83-129
+65                <category android:name="android.intent.category.BROWSABLE" />
+65-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:131-191
+65-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:141-189
+66
+67                <data android:scheme="http" />
+67-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:191-220
+67-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:197-218
+68                <data android:scheme="https" />
+68-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:191-220
+68-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:197-218
+69            </intent-filter>
+70            <intent-filter>
+70-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:17:7-184
+71                <action android:name="android.intent.action.SEND" />
+71-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:17:22-73
+71-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:17:30-71
+72
+73                <category android:name="android.intent.category.DEFAULT" />
+73-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:73-131
+73-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:83-129
+74
+75                <data android:mimeType="text/plain" />
+75-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:16:191-220
+75-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:17:137-166
+76            </intent-filter>
+77        </activity>
+78
+79        <receiver
+79-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:19:5-78
+80            android:name="com.navegadorfenix.RespuestaInstalacion"
+80-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:19:15-51
+81            android:exported="false" />
+81-->/home/claude/navegador-fenix/android/app/src/main/AndroidManifest.xml:19:52-76
+82    </application>
+83
+84</manifest>

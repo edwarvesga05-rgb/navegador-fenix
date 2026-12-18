@@ -354,7 +354,7 @@ const ACC = {
   borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) almacen.datos.observados = {}; almacen.guardar(); },
   borrarFavorito: (url) => { almacen.datos.favoritos = almacen.datos.favoritos.filter((f) => f.url !== url); almacen.guardar(); avisar(); },
   ajuste: async ({ clave, valor }) => {
-    if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar'].includes(clave) || typeof valor !== 'boolean') return;
+    if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar', 'animar'].includes(clave) || typeof valor !== 'boolean') return;
     aj()[clave] = valor; almacen.guardar();
     for (const p of pestanas) p.wc.setWebRTCIPHandlingPolicy(politicaRTC());
     if (clave === 'killSwitch' && !valor && vpn.estado.fase === 'error') await vpn.desconectar();
