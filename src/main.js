@@ -162,10 +162,11 @@ function quitar(p) {
   if (!win || win.isDestroyed()) return;
   p.aviso?.cerrar?.(); p.aviso = null;
   win.contentView.removeChildView(p.vista);
-  if (p.privada && !pestanas.some((x) => x.privada)) limpiarPrivada();
+  if (p.privada && !pestanas.some((x) => x.privada)) p.wc.isDestroyed() ? limpiarPrivada() : p.wc.once('destroyed', limpiarPrivada);
   if (activa === p) { activa = null; completa = false; pestanas.length ? activar(pestanas[Math.min(i, pestanas.length - 1)]) : win.close(); } else avisar();
 }
 async function limpiarPrivada() {
+  await privada.closeAllConnections(); // una respuesta en camino no debe dejar cookies después de borrar
   for (const k of permisos.keys()) if (k.startsWith('true|')) permisos.delete(k);
   for (let i = descargas.length; i--;) if (descargas[i].privada && !descargas[i].item) descargas.splice(i, 1);
   await privada.clearStorageData(); await privada.clearCache(); await privada.clearAuthCache();
