@@ -161,7 +161,7 @@ class Navegador : Activity() {
     val antes = activa; activa = p; p.asegurar()
     if (antes !== p) { antes?.takeIf { it.viva }?.web?.let { contenido.removeView(it); it.onPause() } }
     if (p.web.parent == null) contenido.addView(p.web, 0, FrameLayout.LayoutParams(-1, -1))
-    p.web.onResume(); escribiendo = false; ocultarTeclado()
+    p.web.onResume(); escribiendo = false; url.clearFocus(); p.web.requestFocus(); ocultarTeclado()
     if (p.interna == null && p.url.startsWith("http")) ultimaWeb = p
     // Como en Chrome: sin capturas ni vista previa de lo privado en el selector de apps.
     if (p.privada) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)

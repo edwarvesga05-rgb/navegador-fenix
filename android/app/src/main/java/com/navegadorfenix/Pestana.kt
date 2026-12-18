@@ -113,7 +113,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   }
 
   fun ir(u: String) {
-    permiso = paginaInterna(u) != null; fallo = ""; pendiente = null; url = u
+    permiso = paginaInterna(u) != null; fallo = ""; pendiente = null; url = u; cargando = true
     web.loadUrl(u)
   }
   fun abrirInterna(n: String, consulta: String = "") = ir("https://$n$INTERNO/$consulta")
@@ -142,7 +142,8 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
     }
     private fun servir(r: WebResourceRequest): WebResourceResponse {
       val n = r.url.host!!.removeSuffix(INTERNO)
-      if (n !in PAGINAS || r.method != "GET" || (if (r.isForMainFrame) !permiso else interna != n)) return vacia
+      // 204 cancela la navegación: una web no puede dejar una página interna ni en el historial.
+      if (n !in PAGINAS || r.method != "GET" || (if (r.isForMainFrame) !permiso else interna != n && !permiso)) return if (r.isForMainFrame) WebResourceResponse(null, null, 204, "Nada", emptyMap(), null) else vacia
       val f = r.url.path.orEmpty().trim('/').ifEmpty { "pagina.html" }
       val tipo = mapOf("html" to "text/html", "js" to "text/javascript", "css" to "text/css", "png" to "image/png", "webp" to "image/webp")[f.substringAfterLast('.')]
       if (tipo == null || '/' in f || ".." in f) return vacia
