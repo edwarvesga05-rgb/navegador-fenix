@@ -79,6 +79,35 @@
           "to": "linux-x64"
         }
       ]
+    },
+    "mac": {
+      "target": [
+        "dir"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "src/ui/icono-mac.png",
+      "identity": null,
+      "extraResources": [
+        {
+          "from": "bin/darwin-${arch}",
+          "to": "darwin-${arch}"
+        }
+      ],
+      "extendInfo": {
+        "CFBundleDevelopmentRegion": "es",
+        "NSCameraUsageDescription": "Una página que abriste quiere usar la cámara.",
+        "NSMicrophoneUsageDescription": "Una página que abriste quiere usar el micrófono."
+      },
+      "protocols": [
+        {
+          "name": "Web",
+          "schemes": [
+            "http",
+            "https"
+          ],
+          "role": "Viewer"
+        }
+      ]
     }
   },
   "overrides": {
