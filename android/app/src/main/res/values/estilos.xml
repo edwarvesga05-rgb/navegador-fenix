@@ -1,0 +1,9 @@
+<resources>
+  <string name="app_name">Navegador Fénix</string>
+  <style name="Fenix" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:colorAccent">#8f5c00</item><item name="android:colorPrimary">#14261a</item><item name="android:colorPrimaryDark">#14261a</item>
+    <item name="android:windowBackground">@color/vino</item><item name="android:navigationBarColor">#14261a</item><item name="android:statusBarColor">#14261a</item>
+    <item name="android:windowLightStatusBar">false</item>
+  </style>
+  <color name="vino">#14261a</color>
+</resources>

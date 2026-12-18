@@ -7,6 +7,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -15,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
 	"net/netip"
 	"os"
 	"strconv"
@@ -33,12 +35,12 @@ type peer struct {
 	Keepalive                         int
 }
 type config struct {
-	Modo       string // "wireguard" o "socks5"
-	PrivateKey string
-	Addresses  []string
-	DNS        []string
-	MTU        int
-	Peers      []peer
+	Modo                     string // "wireguard", "socks5", "http" o "https"
+	PrivateKey               string
+	Addresses                []string
+	DNS                      []string
+	MTU                      int
+	Peers                    []peer
 	Servidor, Usuario, Clave string
 }
 type dialer func(ctx context.Context, network, addr string) (net.Conn, error)
@@ -138,6 +140,63 @@ func socks5(c config) (dialer, error) {
 	return d.(proxy.ContextDialer).DialContext, nil
 }
 
+// Avisa al navegador del motivo por el que el servidor rechazó una conexión.
+func rechazo(m string) error {
+	fmt.Println("RECHAZO " + m)
+	return errors.New(m)
+}
+
+// Túnel CONNECT por un proxy HTTP o HTTPS (de tu FENIX VPN de Windows).
+func proxyHTTP(c config) dialer {
+	host, _, _ := net.SplitHostPort(c.Servidor)
+	return func(ctx context.Context, _, destino string) (net.Conn, error) {
+		cn, err := (&net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}).DialContext(ctx, "tcp", c.Servidor)
+		if err != nil {
+			return nil, rechazo("No se pudo conectar con el servidor. Revisa la dirección y el puerto.")
+		}
+		if c.Modo == "https" {
+			cn = tls.Client(cn, &tls.Config{ServerName: host})
+		}
+		cn.SetDeadline(time.Now().Add(20 * time.Second))
+		pedido := "CONNECT " + destino + " HTTP/1.1\r\nHost: " + destino + "\r\n"
+		if c.Usuario != "" {
+			pedido += "Proxy-Authorization: Basic " + base64.StdEncoding.EncodeToString([]byte(c.Usuario+":"+c.Clave)) + "\r\n"
+		}
+		if _, err := cn.Write([]byte(pedido + "\r\n")); err != nil {
+			cn.Close()
+			return nil, err
+		}
+		br := bufio.NewReader(cn)
+		resp, err := http.ReadResponse(br, &http.Request{Method: "CONNECT"})
+		if err != nil {
+			cn.Close()
+			return nil, err
+		}
+		if resp.StatusCode != 200 {
+			cn.Close()
+			switch resp.StatusCode {
+			case 407:
+				return nil, rechazo("El servidor rechazó el usuario o la contraseña.")
+			case 402:
+				return nil, rechazo("Tu cuenta no tiene saldo de tráfico.")
+			case 502, 503, 504:
+				return nil, rechazo("No hay IPs disponibles en ese país ahora mismo. Prueba con otro.")
+			}
+			return nil, rechazo(fmt.Sprintf("El servidor rechazó la conexión (código %d).", resp.StatusCode))
+		}
+		cn.SetDeadline(time.Time{})
+		return &conBuffer{cn, br}, nil
+	}
+}
+
+// Conserva lo que ya llegó junto a la respuesta del proxy.
+type conBuffer struct {
+	net.Conn
+	r *bufio.Reader
+}
+
+func (c *conBuffer) Read(b []byte) (int, error) { return c.r.Read(b) }
+
 func serve(cl net.Conn, dial dialer) {
 	defer cl.Close()
 	cl.SetDeadline(time.Now().Add(30 * time.Second))
@@ -217,9 +276,12 @@ func main() {
 		fatal(errors.New("configuración no válida"))
 	}
 	var d dialer
-	if c.Modo == "socks5" {
+	switch c.Modo {
+	case "socks5":
 		d, err = socks5(c)
-	} else {
+	case "http", "https":
+		d = proxyHTTP(c)
+	default:
 		d, err = wireguard(c)
 	}
 	if err != nil {

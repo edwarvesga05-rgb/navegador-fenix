@@ -1,0 +1,127 @@
+package com.navegadorfenix
+
+import android.content.Intent
+import android.graphics.Bitmap
+import android.os.SystemClock
+import android.util.Base64
+import android.view.MotionEvent
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+
+/** Recorre la app de verdad contra un servidor y un proxy falsos dentro del teléfono. */
+@RunWith(AndroidJUnit4::class)
+class PruebaCompleta {
+  private val ins = InstrumentationRegistry.getInstrumentation(); private val ctx = ins.targetContext
+  private var mal = 0; private val P = 8099; private val PX = 8098
+  private val pedidos = CopyOnWriteArrayList<Pair<String, Map<String, String>>>(); private val vistos = CopyOnWriteArrayList<String>()
+  private val nav get() = Navegador.actual!!
+  private fun ver(n: String, c: Boolean, x: Any? = "") { println((if (c) "BIEN  " else "MAL   ") + n + if (c) "" else "  -> $x"); android.util.Log.i("FENIXT", (if (c) "BIEN  " else "MAL   ") + n + if (c) "" else "  -> $x"); if (!c) mal++ }
+  private fun hasta(ms: Long = 15000, f: () -> Boolean): Boolean { val t = SystemClock.uptimeMillis(); while (SystemClock.uptimeMillis() - t < ms) { if (try { f() } catch (e: Exception) { false }) return true; Thread.sleep(80) }; return false }
+  private fun <T> ui(f: () -> T): T { var r: Result<T>? = null; ins.runOnMainSync { r = runCatching(f) }; return r!!.getOrThrow() }
+  private fun js(c: String, p: Pestana = ui { nav.activa!! }): String { val l = CountDownLatch(1); var r = ""; ui { p.web.evaluateJavascript(c) { r = it; l.countDown() } }; l.await(8, TimeUnit.SECONDS); return r }
+  private fun ir(u: String): Boolean { ui { nav.ir(u) }; return hasta { ui { nav.activa!!.let { it.url.startsWith(u.substringBefore('?')) && !it.cargando } } && js("document.readyState") == "\"complete\"" } }
+  private fun tocar(css: String) { val r = JSONArray(js("(()=>{const r=document.querySelector('$css').getBoundingClientRect();return [(r.left+r.width/2)*devicePixelRatio,(r.top+r.height/2)*devicePixelRatio]})()")); val w = ui { nav.activa!!.web }; val o = IntArray(2); ui { w.getLocationOnScreen(o) }
+    val t = SystemClock.uptimeMillis(); for (a in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) { val e = MotionEvent.obtain(t, SystemClock.uptimeMillis(), a, o[0] + r.getDouble(0).toFloat(), o[1] + r.getDouble(1).toFloat(), 0); e.source = android.view.InputDevice.SOURCE_TOUCHSCREEN; ins.uiAutomation.injectInputEvent(e, true); Thread.sleep(60) } }
+  private fun captura(n: String) { Thread.sleep(900); ins.waitForIdleSync(); val b = ins.uiAutomation.takeScreenshot() ?: return; val s = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), 540, 540 * b.height / b.width, true); File(ctx.getExternalFilesDir(null), "$n.jpg").outputStream().use { s.compress(Bitmap.CompressFormat.JPEG, 70, it) } }
+
+  private val html = { ruta: String -> """<!doctype html><meta name=viewport content="width=device-width"><title>Página $ruta</title><body style="font:16px sans-serif"><h1>gato gato</h1><p><a id=n target=_blank href=/nueva style="display:block;padding:20px;background:#eee">nueva</a><p><a id=l href="/limpio?utm_source=x&id=7" style="display:block;padding:20px;background:#ddd">enlace</a>
+    <form action=/entro method=get><input name=u type=text><input name=p type=password><button id=b type=submit style="padding:20px">Entrar</button></form><img src="http://doubleclick.net/x.gif"><script>window.temprano=navigator.hardwareConcurrency;window.rtc=typeof RTCPeerConnection;window.puente=typeof fenixApi+typeof fenixClave+typeof fenix;onmessage=e=>window.marco=e.data;T=[new Date(2026,0,1,12).getTimezoneOffset(),Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.language]</script><iframe src="http://localhost:$P/marco"></iframe>""" }
+  private fun atender(s: Socket, proxy: Boolean) { s.use { try {
+    val e = s.getInputStream().bufferedReader(Charsets.ISO_8859_1); var pais = ""
+    while (true) {
+      val l = e.readLine() ?: return; val cab = HashMap<String, String>(); while (true) { val x = e.readLine() ?: return; if (x.isEmpty()) break; cab[x.substringBefore(':').lowercase()] = x.substringAfter(':').trim() }
+      val (m, ruta0) = l.split(' '); val o = s.getOutputStream()
+      fun enviar(c: String, tipo: String, b: ByteArray, extra: String = "") { o.write("HTTP/1.1 $c\r\nContent-Type: $tipo\r\nContent-Length: ${b.size}\r\n$extra\r\n".toByteArray()); o.write(b); o.flush() }
+      if (proxy && m == "CONNECT") {
+        val a = String(Base64.decode(cab["proxy-authorization"].orEmpty().removePrefix("Basic "), Base64.DEFAULT)); vistos += "$a $ruta0"; val z = Regex("ana__cr\\.(\\w\\w):buena").matchEntire(a)
+        if (z == null) { enviar("407 No", "text/plain", ByteArray(0)); return }; pais = z.groupValues[1]; o.write("HTTP/1.1 200 OK\r\n\r\n".toByteArray()); o.flush(); if (ruta0.endsWith(":443")) return; continue
+      }
+      val h = cab["host"].orEmpty(); pedidos += "$h$ruta0" to cab; val ruta = ruta0.substringBefore('?')
+      when {
+        ruta == "/trace" -> enviar("200 OK", "text/plain", (if (proxy) "ip=9.9.9.${pais[0].code}\nloc=${pais.uppercase()}\n" else "ip=200.1.2.3\nloc=CO\n").toByteArray())
+        ruta == "/zona" -> enviar("200 OK", "application/json", """{"success":true,"country_code":"${pais.uppercase()}","timezone":{"id":"${if (pais == "jp") "Asia/Tokyo" else "America/Bogota"}"}}""".toByteArray())
+        ruta == "/archivo" -> enviar("200 OK", "text/plain", "hola".toByteArray(), "Content-Disposition: attachment; filename=\"hola.txt\"\r\n")
+        ruta == "/marco" -> enviar("200 OK", "text/html", "<script>parent.postMessage(navigator.hardwareConcurrency,'*')</script>".toByteArray(), "Set-Cookie: ajena=1; Max-Age=9999\r\n")
+        else -> enviar("200 OK", "text/html; charset=utf-8", html(ruta0).toByteArray(), "Set-Cookie: propia=1; Max-Age=9999\r\n")
+      }
+    }
+  } catch (x: Exception) {} } }
+  private fun servir(p: Int, proxy: Boolean) { val ss = ServerSocket(p, 50, InetAddress.getByName("127.0.0.1")); thread(isDaemon = true) { while (true) { val s = ss.accept(); thread(isDaemon = true) { atender(s, proxy) } } } }
+  private fun vpnHasta(f: String, ms: Long = 40000) = hasta(ms) { Vpn.estado.fase == f }
+  private val HUELLA = "(()=>{const c=document.createElement('canvas');c.width=200;c.height=60;const g=c.getContext('2d');g.fillStyle='#c41';g.fillRect(0,0,200,60);g.fillStyle='#fff';g.font='20px sans-serif';g.fillText('Fenix',5,30);return c.toDataURL()})()"
+
+  @Test fun todo() {
+    servir(P, false); servir(PX, true); val A = "http://127.0.0.1:$P"
+    ctx.startActivity(Intent(ctx, Navegador::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); hasta { Navegador.actual != null }
+    ver("página de inicio", hasta(30000) { js("document.querySelector('h1')?.textContent") == "\"Navegador Fénix\"" }, js("document.title")); println("WebView ${nav.chromium}"); android.util.Log.i("FENIXT", "WebView ${nav.chromium}; perfiles ${Privado.disponible}"); captura("1-inicio")
+    ver("resuelve direcciones", nav.resolver("ejemplo.com/a") == "https://ejemplo.com/a" && nav.resolver("qué es un fénix").startsWith("https://duckduckgo.com/?q=") && nav.resolver("localhost:3000") == "http://localhost:3000")
+    ver("carga una web", ir("$A/a")); hasta { js("window.marco") == "8" }
+    ver("antideteck antes de los scripts", js("temprano") == "8", js("temprano")); ver("antideteck en marcos", js("marco") == "8", js("marco"))
+    ver("la web no ve los puentes internos", js("puente") == "\"undefinedundefinedundefined\"", js("puente")); ver("funciones parecen nativas", "native code" in js("HTMLCanvasElement.prototype.toDataURL.toString()"))
+    ver("marco vacío protegido", js("(()=>{const f=document.createElement('iframe');document.body.append(f);return f.contentWindow.navigator.hardwareConcurrency})()") == "8"); ver("GPC", js("navigator.globalPrivacyControl===true&&navigator.doNotTrack==='1'") == "true")
+    ver("bloquea rastreadores", hasta { ui { nav.activa!!.empresas["Google"] == 1 } }, nav.activa!!.empresas)
+    val ca = pedidos.first { it.first == "127.0.0.1:$P/a" }.second; ver("sin modelo del teléfono ni nombre de la app", ca["user-agent"]!!.let { "; wv" !in it && "Android 10; K" in it } && "navegadorfenix" !in ca.toString(), ca); android.util.Log.i("FENIXT", ca.toString())
+    val h1 = js(HUELLA); val h1b = js(HUELLA); ir("http://localhost:$P/b"); val h2 = js(HUELLA); ver("huella estable en un sitio", h1 == h1b && h1.length > 100); ver("huella distinta entre sitios", h1 != h2)
+    ir("$A/c"); ver("sin cookies de terceros", hasta { pedidos.count { it.first.endsWith("/marco") } >= 3 } && pedidos.filter { it.first.endsWith("/marco") && it.second["referer"]?.contains("127.0.0.1") == true }.none { "cookie" in it.second })
+    tocar("#l"); ver("limpia enlaces al tocarlos", hasta { ui { nav.activa!!.url } == "$A/limpio?id=7" }, ui { nav.activa!!.url })
+    js("location.href='https://vpn.fenix.internal/'"); Thread.sleep(900); ver("una web no abre páginas internas", ui { nav.activa!!.url }.startsWith(A), ui { nav.activa!!.url })
+    js("(()=>{const f=document.createElement('form');f.method='post';f.action='https://vpn.fenix.internal/';document.body.append(f);f.submit()})()"); Thread.sleep(1200); ver("tampoco con un formulario", js("typeof fenix==='undefined'||!document.querySelector('.estado')") == "true"); ir("$A/d")
+    val n = nav.pestanas.size; js("window.open('/emergente')"); Thread.sleep(700); ver("bloquea ventanas emergentes", nav.pestanas.size == n); hasta { js("document.readyState") == "\"complete\"" }; tocar("#n")
+    ver("enlace en pestaña nueva", hasta { nav.pestanas.size == n + 1 && ui { nav.activa!!.url }.endsWith("/nueva") }, ui { nav.activa!!.url }); hasta { js("temprano") == "8" }; ver("pestaña nueva protegida", js("temprano") == "8"); ui { nav.marcar() }; ver("favorito", Datos.json.getJSONArray("favoritos").length() == 1); captura("2-web")
+    ui { nav.activa!!.let { nav.cerrar(it) } }; ver("cerrar pestaña", nav.pestanas.size == n); ver("historial", Datos.json.getJSONArray("historial").length() >= 5)
+    ver("atrás", run { ui { nav.activa!!.atras() }; hasta { "limpio" in ui { nav.activa!!.url } || "/c" in ui { nav.activa!!.url } } }, ui { nav.activa!!.url })
+
+    // Contraseñas: toque real sobre el botón
+    ir("$A/acceso"); js("document.forms[0].u.value='ana';document.forms[0].p.value='secreta1';document.querySelector('#b').scrollIntoView()"); Thread.sleep(400); tocar("#b"); ver("ofrece guardar la contraseña", hasta(6000) { nav.avisoActual?.texto?.contains("de ana") == true }, nav.avisoActual?.texto); hasta { "entro" in ui { nav.activa!!.url } }; captura("3-clave")
+    ui { nav.avisoActual?.let { nav.responder(it, true) } }; ver("guarda la contraseña", Datos.claves().size == 1 && Datos.claves()[0].getString("clave") == "secreta1"); ir("$A/acceso"); ui { nav.activa!!.rellenar(Datos.claves()[0]) }; ver("la rellena", hasta { js("document.forms[0].p.value") == "\"secreta1\"" })
+    ver("no se ofrece en otro sitio", Datos.clavesDe("http://localhost:$P/").isEmpty()); ver("importa el CSV de Chrome", Datos.importarClaves("name,url,username,password,note\r\na,https://a.com/login,eva,\"c,o\"\"m\na\",\r\nb,android://x,z,z,\r\n") == 1 && Datos.clavesDe("https://a.com/x")[0].getString("clave") == "c,o\"m\na")
+
+    // Privadas
+    if (Privado.disponible) {
+      val k = Datos.json.getJSONArray("historial").length(); ui { nav.nueva(true) }; ver("abre pestaña privada", ui { nav.activa!!.privada }); ir("$A/p1"); ver("privada sin las cookies normales", "cookie" !in pedidos.last { it.first.endsWith("/p1") }.second); ver("privada sin historial", Datos.json.getJSONArray("historial").length() == k)
+      ver("privada con su huella", js(HUELLA) != h1); ui { nav.cerrar(nav.activa!!) }; Thread.sleep(500); ui { nav.nueva(true) }; ir("$A/p2"); ver("otra sesión privada empieza limpia", "cookie" !in pedidos.last { it.first.endsWith("/p2") }.second); ui { nav.cerrar(nav.activa!!) }
+    } else ver("pestañas privadas disponibles", false, nav.chromium)
+
+    // Error y sitio real
+    ui { nav.ir("http://127.0.0.1:9/") }; ver("página de error", hasta { js("document.querySelector('h1')?.textContent").length > 8 && ui { nav.activa!!.interna } == "error" }); ver("muestra la dirección que falló", ui { nav.activa!!.visible } == "http://127.0.0.1:9/")
+    ver("abre un sitio real por HTTPS", ir("https://example.com/") && "Example" in js("document.title"), js("document.title"))
+
+    // VPN por países
+    Vpn.urlPrueba = "http://127.0.0.1:$P/trace"; val cta = JSONObject().put("tipo", "pais").put("host", "http://127.0.0.1/").put("puerto", PX.toString()).put("usuario", "ana__cr.us").put("clave", "mala").put("pais", "jp")
+    Vpn.urlPrueba = "http://ip.inventada/trace"; Vpn.urlZona = "http://zona.inventada/zona"; val id = Datos.guardarServidor(Vpn.validar(cta)); ui { Vpn.conectar(Datos.elegido()!!) }
+    ver("clave mala: avisa y bloquea", vpnHasta("error") && "contraseña" in Vpn.estado.mensaje, Vpn.estado); ui { nav.ir("https://example.com/?bloqueo") }; ver("kill switch: un sitio real no abre", hasta { ui { nav.activa!!.interna } == "error" }, ui { nav.activa!!.url })
+    Datos.guardarServidor(Vpn.validar(cta.put("clave", "buena").put("usuario", "ana")), id); ver("conecta por país", vpnHasta("conectada") && Vpn.estado.pais == "JP", Vpn.estado); Thread.sleep(1500)
+    ver("navega por la VPN", ir("http://tienda.inventada/h") && vistos.any { "cr.jp:buena tienda.inventada:80" in it }, vistos); ver("hora e idioma del país", js("T") == "[-540,\"Asia/Tokyo\",\"ja-JP\"]", js("T")); ver("sin WebRTC con la VPN", js("rtc") == "\"undefined\"", js("rtc"))
+    ver("cabecera de idioma", pedidos.last { it.first == "tienda.inventada/h" }.second["accept-language"]!!.startsWith("ja"), pedidos.last { it.first == "tienda.inventada/h" }.second["accept-language"])
+    if (Privado.disponible) { ui { nav.nueva(true) }; ver("privada también por la VPN", ir("http://secreta.inventada/p") && vistos.any { "secreta.inventada:80" in it }); ui { nav.cerrar(nav.activa!!) } }
+    val d = ui { Descargas.iniciar("http://bajar.inventada/archivo", "x", "attachment; filename=\"hola.txt\"", "text/plain", null, android.webkit.CookieManager.getInstance(), false) }; ver("descarga por la VPN", hasta { d.estado == "lista" } && vistos.any { "bajar.inventada:80" in it }, d.estado)
+    ui { nav.abrirInterna("vpn") }; hasta { js("!!document.querySelector('.pais')") == "true" }; ver("página VPN muestra el país", hasta { "Conectada en Japón" in js("document.querySelector('.estado b')?.textContent") }, js("document.querySelector('.estado')?.textContent")); captura("4-vpn")
+    js("(()=>{const s=document.querySelector('.pais select');s.value='co';s.dispatchEvent(new Event('change'))})()"); ver("cambia de país desde la página", hasta(40000) { Vpn.estado.fase == "conectada" && Vpn.estado.pais == "CO" }, Vpn.estado)
+    Runtime.getRuntime().exec(arrayOf("sh", "-c", "kill -9 \$(pidof libfenixvpn.so)")).waitFor(); ver("se reconecta si se cae", hasta(5000) { Vpn.estado.fase != "conectada" } && vpnHasta("conectada"), Vpn.estado)
+    ui { nav.abrirInterna("antideteck") }; hasta { js("document.querySelectorAll('input').length>4") == "true" }; captura("5-antideteck"); for (x in listOf("historial", "ajustes", "claves", "descargas", "favoritos")) { ui { nav.abrirInterna(x) }; ver("página $x", hasta { ui { nav.activa!!.interna } == x && js("document.querySelector('h1')?.textContent").length > 5 }); if (x == "ajustes") captura("6-ajustes") }
+    ui { Vpn.desconectar() }; ver("desconecta", vpnHasta("apagada")); ver("vuelve tu hora", ir("$A/tz") && "Asia" !in js("T") && js("rtc") == "\"function\"", js("T")); ver("sin VPN abre sitios reales", ir("https://example.com/?libre"))
+
+    // WireGuard de verdad, contra un servidor en la máquina que aloja el emulador
+    val wg = InstrumentationRegistry.getArguments().getString("wg").orEmpty()
+    if (wg.isNotEmpty()) {
+      Datos.ponerVpn(JSONObject().put("elegido", 0).put("lista", JSONArray())); Datos.guardarServidor(Vpn.validar(JSONObject().put("tipo", "wireguard").put("nombre", "prueba").put("texto", String(Base64.decode(wg, Base64.DEFAULT)))))
+      ui { Vpn.conectar(Datos.elegido()!!) }; ver("conecta por WireGuard", vpnHasta("conectada") && Vpn.estado.ip == "10.9.0.2", Vpn.estado); ver("web y DNS por WireGuard", run { ui { nav.ir("http://sitio.inventado/x") }; hasta { "host=sitio.inventado" in js("document.body.innerText") } }, js("document.body.innerText")); ui { Vpn.desconectar() }; vpnHasta("apagada")
+    } else ver("servidor WireGuard de prueba", false)
+
+    Datos.guardarYa(); val disco = File(ctx.filesDir, "fenix.json").readText(); ver("nada secreto en claro en el teléfono", listOf("secreta1", "PrivateKey", "buena").none { it in disco })
+    android.util.Log.i("FENIXT", if (mal == 0) "Todo bien" else "$mal fallos"); assertTrue("$mal fallos", mal == 0)
+  }
+}

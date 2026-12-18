@@ -1,4 +1,5 @@
-const m = document.getElementById('m'), pag = location.hostname;
+// La misma página sirve en Windows (fenix://vpn/) y en Android (https://vpn.fenix.internal/).
+const m = document.getElementById('m'), pag = location.hostname.split('.')[0], movil = /Android/.test(navigator.userAgent);
 document.body.className = pag;
 // el(etiqueta, atributos, hijos…): crea nodos sin interpretar HTML de terceros.
 function el(t, a = {}, ...h) {
@@ -32,8 +33,8 @@ function menuPaises(elegido, alElegir) {
 let editando = null;
 
 function actualizacion(d) {
-  const a = d.actualizacion, [t, x] = { 'sin-canal': ['Sin canal de actualizaciones', 'Esta copia no se actualiza sola. Instala la versión publicada en tu repositorio de GitHub.'], 'al-dia': ['Navegador Fénix está al día', a.revisado ? 'Última revisión: ' + new Date(a.revisado).toLocaleString('es') : 'Se revisa al abrir y cada 4 horas.'], buscando: ['Buscando actualizaciones…', ''], descargando: [`Descargando la versión ${a.version}`, `${a.porcentaje} %`], lista: [`La versión ${a.version} está lista`, 'Se instala al cerrar el navegador.'], error: ['No se pudo actualizar', a.mensaje] }[a.fase];
-  return el('div', { className: 'fila' }, el('div', { className: 'c' }, t, el('small', {}, x)), a.fase === 'lista' ? el('button', { className: 'pri', onclick: () => pedir('instalarActualizacion') }, 'Reiniciar y actualizar') : ['al-dia', 'error'].includes(a.fase) ? el('button', { onclick: () => pedir('buscarActualizacion') }, 'Buscar ahora') : null);
+  const a = d.actualizacion, [t, x] = { 'sin-canal': ['Sin canal de actualizaciones', movil ? 'El motor Chromium lo actualiza Google Play. Las versiones de Fénix se instalan a mano.' : 'Esta copia no se actualiza sola. Instala la versión publicada en tu repositorio de GitHub.'], 'al-dia': ['Navegador Fénix está al día', a.revisado ? 'Última revisión: ' + new Date(a.revisado).toLocaleString('es') : 'Se revisa al abrir y cada 4 horas.'], buscando: ['Buscando actualizaciones…', ''], descargando: [`Descargando la versión ${a.version}`, `${a.porcentaje} %`], lista: [`La versión ${a.version} está lista`, movil ? 'Android te pedirá confirmar la instalación.' : 'Se instala al cerrar el navegador.'], error: ['No se pudo actualizar', a.mensaje] }[a.fase];
+  return el('div', { className: 'fila' }, el('div', { className: 'c' }, t, el('small', {}, x)), a.fase === 'lista' ? el('button', { className: 'pri', onclick: () => pedir('instalarActualizacion') }, movil ? 'Instalar' : 'Reiniciar y actualizar') : ['al-dia', 'error'].includes(a.fase) ? el('button', { onclick: () => pedir('buscarActualizacion') }, 'Buscar ahora') : null);
 }
 const P = {
   async inicio() {
@@ -46,7 +47,7 @@ const P = {
   },
   async favoritos() {
     const { favoritos: f } = await pedir('datos');
-    pintar(titulo('Favoritos', f.length ? '' : 'Aún no hay favoritos. Guarda una página con la estrella de la barra o con Ctrl+D.'),
+    pintar(titulo('Favoritos', f.length ? '' : 'Aún no hay favoritos. Guarda una página con la estrella de la barra' + (movil ? '.' : ' o con Ctrl+D.')),
       f.map((x) => el('div', { className: 'fila' }, el('div', { className: 'c una' }, el('a', { href: x.url }, x.titulo), el('small', {}, x.url)), el('button', { className: 'txt', onclick: async () => { await pedir('borrarFavorito', x.url); P.favoritos(); } }, 'Quitar'))));
   },
   async historial() {
@@ -64,7 +65,7 @@ const P = {
     const l = await pedir('descargas'), mb = (b) => b >= 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.ceil(b / 1e3) + ' kB', act = (id, que) => () => pedir('descarga', { id, que });
     pintar(titulo('Descargas', l.length ? '' : 'Lo que descargues en esta sesión aparecerá aquí.'), l.map((d) => el('div', { className: 'fila' }, el('div', { className: 'c una' }, el('span', {}, d.nombre),
       d.estado === 'progreso' && d.total ? el('progress', { max: d.total, value: d.recibido }) : null, el('small', {}, { progreso: `${mb(d.recibido)}${d.total ? ' de ' + mb(d.total) : ''}`, lista: `${mb(d.recibido)} · Lista`, cancelada: 'Cancelada', fallida: 'Falló la descarga' }[d.estado])),
-      d.estado === 'progreso' ? el('button', { onclick: act(d.id, 'cancelar') }, 'Cancelar') : [d.estado === 'lista' && el('button', { onclick: act(d.id, 'carpeta') }, 'Ver en carpeta'), el('button', { className: 'txt', onclick: act(d.id, 'quitar') }, 'Quitar')])));
+      d.estado === 'progreso' ? el('button', { onclick: act(d.id, 'cancelar') }, 'Cancelar') : [d.estado === 'lista' && el('button', { onclick: act(d.id, 'carpeta') }, movil ? 'Abrir' : 'Ver en carpeta'), el('button', { className: 'txt', onclick: act(d.id, 'quitar') }, 'Quitar')])));
   },
   async vpn() {
     const d = await pedir('datos'), v = d.vpn, g = d.servidores.find((x) => x.id === d.elegido), err = el('p', { className: 'mal', role: 'alert' });
@@ -78,7 +79,7 @@ const P = {
         tipo ? campo('Tipo', tipo) : el('span', { className: 'suave' }, 'Servidor HTTP'), campo('Servidor', host), campo('Puerto', puerto), el('span'), campo(tipo ? 'Usuario (opcional)' : 'Usuario', usuario), campo('Contraseña', clave), el('button', {}, boton));
     };
     const PROXY = [['socks5', 'SOCKS5'], ['http', 'HTTP'], ['https', 'HTTPS']];
-    pintar(titulo('VPN Fénix', 'Lleva por tu servidor todo el tráfico de este navegador. Las demás aplicaciones del computador no pasan por aquí.'),
+    pintar(titulo('VPN Fénix', 'Lleva por tu servidor todo el tráfico de este navegador. Las demás aplicaciones del ' + (movil ? 'teléfono no pasan por aquí. Con la VPN conectada, las videollamadas dentro de las webs no funcionan: podrían revelar tu IP real.' : 'computador no pasan por aquí.')),
       el('div', { className: 'estado ' + v.fase, role: 'status' }, el('div', { className: 'c' }, el('b', {}, t[0]), el('p', {}, t[1]), v.fase === 'conectada' && v.mensaje ? el('p', {}, v.mensaje) : null),
         v.fase === 'error' && g ? el('button', { onclick: intentar(() => pedir('vpnConectar')) }, 'Reintentar') : null,
         g || !apagada ? el('button', { onclick: intentar(() => pedir(apagada ? 'vpnConectar' : 'vpnDesconectar')) }, apagada ? 'Conectar' : 'Desconectar') : null), apagada && v.mensaje ? el('p', { className: 'mal' }, v.mensaje) : null, err,
@@ -112,7 +113,7 @@ const P = {
       return el('div', { className: 'fila' }, el('div', { className: 'c una' }, el('a', { href: x.origen }, x.origen.replace(/^https?:\/\//, '')), ver), b, el('button', { className: 'txt', onclick: async () => { await pedir('claveCopiar', x.id); msg.textContent = 'Copiada. Se borra del portapapeles en 45 segundos.'; } }, 'Copiar'), confirmar('Quitar', '¿Quitar?', 'Quitada', async () => { await pedir('claveQuitar', x.id); P.claves(); }));
     })); };
     const importar = async () => { try { const n = await pedir('importarClaves'); if (n === null) return; await P.claves(); document.querySelector('[role=status]').textContent = `${n} contraseñas importadas. Borra ahora el archivo CSV: las contiene sin cifrar.`; } catch (x) { msg.textContent = x.message; } };
-    pintar(titulo('Contraseñas', 'Se guardan cifradas en este equipo. Para rellenar, pulsa la llave en la barra de direcciones.'), d.cifrable ? null : el('p', { className: 'mal' }, 'Este equipo no tiene un llavero seguro, así que no se guardarán.'), interruptor('guardarClaves', d, 'Ofrecer guardar contraseñas', 'Nunca en pestañas privadas ni en sitios sin HTTPS.'), el('div', { className: 'acc' }, c.lista.length > 5 ? q : null, el('button', { onclick: importar }, 'Importar desde Chrome')), msg, lista, el('p', { className: 'suave' }, el('small', {}, 'Quien use tu sesión de Windows también puede verlas aquí. Bloquea el equipo cuando no estés.')));
+    pintar(titulo('Contraseñas', 'Se guardan cifradas en este equipo. Para rellenar, pulsa la llave en la barra de direcciones.'), d.cifrable ? null : el('p', { className: 'mal' }, 'Este equipo no tiene un llavero seguro, así que no se guardarán.'), interruptor('guardarClaves', d, 'Ofrecer guardar contraseñas', 'Nunca en pestañas privadas ni en sitios sin HTTPS.'), el('div', { className: 'acc' }, c.lista.length > 5 ? q : null, el('button', { onclick: importar }, 'Importar desde Chrome')), msg, lista, el('p', { className: 'suave' }, el('small', {}, movil ? 'Para verlas o copiarlas se pide el bloqueo de tu teléfono, si lo tienes activado.' : 'Quien use tu sesión de Windows también puede verlas aquí. Bloquea el equipo cuando no estés.')));
     pintarLista();
   },
   async ajustes() {
@@ -124,7 +125,7 @@ const P = {
       el('h2', {}, 'Actualizaciones'), actualizacion(d),
       el('h2', {}, 'Traer datos de Chrome'), el('p', { className: 'suave' }, 'En Chrome, exporta los favoritos desde su administrador (archivo HTML) y las contraseñas desde su gestor (archivo CSV).'), msgImp, el('div', { className: 'acc' }, el('button', { onclick: async () => { try { const n = await pedir('importarFavoritos'); if (n !== null) msgImp.textContent = n ? `${n} favoritos importados.` : 'No había favoritos nuevos.'; } catch (x) { msgImp.textContent = x.message; } } }, 'Importar favoritos'), el('a', { href: 'fenix://claves/' }, 'Importar contraseñas')),
       el('h2', {}, 'Datos de navegación'), el('p', { className: 'suave' }, 'Borra historial, cookies, caché y permisos. Conserva tus favoritos.'), el('div', { className: 'acc' }, confirmar('Borrar datos', '¿Borrar y cerrar sesiones?', 'Borrados', () => pedir('borrarDatos'))),
-      el('h2', {}, 'Versión'), el('p', { className: 'suave' }, `Navegador Fénix ${d.version}, con Chromium ${d.chromium} y Electron ${d.electron}.`));
+      el('h2', {}, 'Versión'), el('p', { className: 'suave' }, `Navegador Fénix ${d.version}, con Chromium ${d.chromium} y ${movil ? 'Android WebView' : 'Electron ' + d.electron}.`));
   },
   async error() {
     const q = new URLSearchParams(location.search), u = q.get('u') || '', c = q.get('c') || '', d = await pedir('datos');
