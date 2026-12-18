@@ -35,7 +35,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.motor.outputs.version }}
         run: |
-          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "falta=no" >> "$GITHUB_OUTPUT"; else echo "falta=si" >> "$GITHUB_OUTPUT"; fi
+          # Solo cuenta como publicada si está completa (latest.yml se sube al final).
+          completa=$(gh release view "v$VERSION" --json isDraft,assets --jq '(.isDraft | not) and any(.assets[]; .name == "latest.yml")' 2>/dev/null || echo false)
+          if [ "$completa" = true ]; then echo "falta=no" >> "$GITHUB_OUTPUT"; else echo "falta=si" >> "$GITHUB_OUTPUT"; fi
       - name: Probar el navegador
         if: steps.falta.outputs.falta == 'si'
         run: |
@@ -76,8 +78,19 @@ jobs:
       - name: Compilar el cliente VPN
         shell: bash
         run: sh scripts/compilar-vpn.sh
-      - name: Crear y publicar el instalador
+      - name: Crear el instalador
+        shell: bash
+        run: npx electron-builder --win --publish never -c.publish.provider=github -c.publish.owner="$GITHUB_REPOSITORY_OWNER" -c.publish.repo="${GITHUB_REPOSITORY#*/}"
+      - name: Publicar
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: npx electron-builder --win --publish always -c.publish.provider=github -c.publish.owner="$GITHUB_REPOSITORY_OWNER" -c.publish.repo="${GITHUB_REPOSITORY#*/}" -c.publish.releaseType=release
+          COMMIT: ${{ needs.probar.outputs.commit }}
+        run: |
+          set -e
+          V="v$(node -p "require('./package.json').version")"
+          test -f dist/latest.yml && test -f dist/win-unpacked/resources/app-update.yml
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --draft --target "$COMMIT" --title "Navegador Fénix ${V#v}" --notes "Descarga el archivo .exe e instálalo. Las copias ya instaladas se actualizan solas."
+          gh release upload "$V" dist/*Instalador*.exe dist/*Instalador*.exe.blockmap --clobber
+          gh release upload "$V" dist/latest.yml --clobber
+          gh release edit "$V" --draft=false --latest --title "Navegador Fénix ${V#v}" --notes "Descarga el archivo .exe e instálalo. Las copias ya instaladas se actualizan solas."
