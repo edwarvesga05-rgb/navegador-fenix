@@ -1,0 +1,51 @@
+# Prueba manual en Windows: instala una versión publicada, la abre, toma capturas y
+# comprueba que se actualiza sola a la última.
+name: Probar en Windows
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versión publicada que se instala primero
+        required: true
+        default: 0.3.0
+permissions:
+  contents: read
+jobs:
+  probar:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - name: Instalar, abrir y actualizar
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Captura($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i = New-Object Drawing.Bitmap $b.Width, $b.Height; [Drawing.Graphics]::FromImage($i).CopyFromScreen(0, 0, 0, 0, $i.Size); $i.Save("$pwd\$n.png") }
+          $ultima = (gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName).TrimStart('v')
+          gh release download "v$env:VERSION" --repo $env:GITHUB_REPOSITORY --pattern '*.exe'
+          Start-Process (Get-Item *.exe).FullName -ArgumentList '/S' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter NavegadorFenix.exe | Select-Object -First 1 -ExpandProperty FullName
+          function Version { (Get-Item $exe).VersionInfo.ProductVersion }
+          "Instalado en $exe, version $(Version); ultima publicada $ultima"
+          Start-Process $exe; Start-Sleep 20; Captura 'abierto'
+          $p = Get-Process NavegadorFenix -ErrorAction SilentlyContinue
+          if (-not ($p | Where-Object MainWindowTitle)) { throw 'La ventana no se abrio' }
+          "Ventana: $(($p | Where-Object MainWindowTitle).MainWindowTitle)"
+          if (-not (Test-Path "$env:APPDATA\Navegador Fenix\fenix.json")) { throw 'No se creo el perfil' }
+          if ($env:VERSION -ne $ultima) {
+            Start-Sleep 60; Captura 'actualizacion'
+            ($p | Where-Object MainWindowTitle).CloseMainWindow() | Out-Null
+            for ($i = 0; $i -lt 30 -and -not ((Test-Path $exe) -and (Version) -like "$ultima*"); $i++) { Start-Sleep 5 }
+            "Version tras cerrar: $(Version)"
+            if ((Version) -notlike "$ultima*") { throw 'No se actualizo' }
+            Start-Sleep 5; Start-Process $exe; Start-Sleep 15; Captura 'actualizado'
+            if (-not (Get-Process NavegadorFenix | Where-Object MainWindowTitle)) { throw 'La version nueva no se abrio' }
+          }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas
+          path: '*.png'
