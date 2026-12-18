@@ -1,0 +1,48 @@
+NAVEGADOR FÉNIX 0.3 (versión de prueba)
+
+INSTALAR EN WINDOWS
+1. Abre Navegador-Fenix-Instalador y espera: se instala y se abre solo.
+2. Windows puede mostrar "Windows protegió su PC", porque el programa no tiene
+   firma digital. Pulsa "Más información" y luego "Ejecutar de todas formas".
+
+ACTIVAR LA VPN
+1. Pulsa VPN en la barra.
+2. Abre "Agregar cuenta por países" y escribe el usuario y la contraseña de
+   DataImpulse. También puedes agregar un proxy o un archivo de WireGuard.
+3. Elige el país y pulsa "Conectar".
+La VPN cubre este navegador, no el resto del computador.
+
+ATAJOS
+Ctrl+T nueva pestaña          Ctrl+Shift+N pestaña privada
+Ctrl+W cerrar pestaña         Ctrl+Shift+T reabrir pestaña
+Ctrl+L barra de direcciones   Ctrl+F buscar en la página
+Ctrl+D favorito               Ctrl+H historial     Ctrl+J descargas
+
+PARA PROGRAMAR (carpeta del código fuente, requiere Node.js 22)
+npm install                        instala lo necesario
+npm start                          abre el navegador
+npm run empaquetar                 crea la versión para tu sistema
+npm run compilar-vpn               crea el cliente VPN en bin (requiere Go 1.24)
+npm test                           pruebas (Linux; antes, dentro de vpn-go:
+                                   go build -o ../test/servidor-wg ./prueba)
+
+ACTUALIZACIONES AUTOMÁTICAS
+1. Crea en GitHub un repositorio público y vacío, por ejemplo navegador-fenix.
+2. Sube esta carpeta a la rama main, incluida la carpeta oculta .github.
+3. En la pestaña Actions verás "Actualizar y publicar". Al terminar, el
+   instalador queda en Releases. Instala esa copia: es la que se actualiza sola.
+Desde ahí, cada 6 horas busca un motor Chromium nuevo, ejecuta las pruebas y, si
+pasan, publica la versión. Para publicar un cambio tuyo, sube el número "version"
+de package.json.
+
+DÓNDE ESTÁ CADA COSA
+src/main.js              ventana, pestañas, permisos y menús
+src/vpn.js, vpn-go/      VPN Fénix
+src/preload-pagina.js    Antideteck Fénix
+src/bloqueador.js        bloqueo, limpieza de enlaces y aprendizaje
+src/datos/               lista de rastreadores, parámetros e idiomas
+src/claves.js            contraseñas e importación desde Chrome
+src/actualizar.js        actualizaciones
+.github/workflows/       publicación automática
+src/ui/                  barra y pestañas
+src/paginas/             inicio, historial, VPN, ajustes...

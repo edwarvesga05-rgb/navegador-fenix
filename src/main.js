@@ -1,0 +1,437 @@
+const { app, BaseWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard } = require('electron');
+const path = require('path'), fs = require('fs/promises'), crypto = require('crypto');
+const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar');
+
+app.setName('Navegador Fenix');
+if (process.env.FENIX_PERFIL) app.setPath('userData', process.env.FENIX_PERFIL);
+if (!app.requestSingleInstanceLock()) app.quit();
+protocol.registerSchemesAsPrivileged([{ scheme: 'fenix', privileges: { standard: true, secure: true } }]);
+// Se presenta como Chromium corriente, sin delatar la app ni la versión exacta.
+app.userAgentFallback = app.userAgentFallback.replace(/ (?:navegador-fenix|NavegadorFenix|Navegador Fenix|Electron)\/\S+/gi, '').replace(/Chrome\/(\d+)\.\S+/, 'Chrome/$1.0.0.0');
+
+const BUSCADORES = {
+  duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='],
+  brave: ['Brave Search', 'https://search.brave.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='],
+};
+const PAGINAS = { inicio: 'Nueva pestaña', favoritos: 'Favoritos', historial: 'Historial', descargas: 'Descargas', vpn: 'VPN Fénix', antideteck: 'Antideteck Fénix', ajustes: 'Ajustes', claves: 'Contraseñas', error: 'No se pudo abrir' };
+const ALTO = 88, ALTO_BUSCAR = 44, ALTO_AVISO = 48;
+
+let win, ui, normal, privada, pestanas = [], activa = null, ultimaWeb = null, buscando = false, completa = false, sec = 0;
+let secreto = crypto.randomBytes(32), bloqueados = 0;
+const descargas = [], cerradas = [], permisos = new Map();
+const aj = () => almacen.datos.ajustes;
+const sitio = (u) => { try { return new URL(u).hostname; } catch { return ''; } };
+const interna = (u) => /^fenix:/i.test(u || '');
+
+// ---------- Sesiones ----------
+// Sitio de la pestaña que hace la petición.
+const sitioDe = (d, p = pestanas.find((x) => x.wc.id === d.webContentsId)) => sitio(p ? p.wc.getURL() : d.referrer);
+const ajena = (d) => { if (!aj().cookiesTerceros || d.resourceType === 'mainFrame') return false; const s = sitioDe(d); return !!s && !interna(d.url) && antid.principal(s) !== antid.principal(sitio(d.url)); };
+// Hora e idioma del país de la VPN, si está conectada y la opción encendida.
+const disfraz = () => (aj().antidetect && aj().hora && vpn.estado.fase === 'conectada' && vpn.estado.zona ? { zona: vpn.estado.zona, idioma: vpn.estado.idioma } : null);
+function prepararSesion(ses, esPrivada) {
+  ses.setUserAgent(app.userAgentFallback);
+  ses.protocol.handle('fenix', servir);
+  ses.webRequest.onBeforeRequest((d, ok) => {
+    if (!/^(https?|wss?):/.test(d.url)) return ok({});
+    if (aj().limpiar && d.method === 'GET' && /^(main|sub)Frame$/.test(d.resourceType)) { const u = antid.limpiar(d.url); if (u) return ok({ redirectURL: u }); }
+    if (aj().bloqueador && d.resourceType !== 'mainFrame') {
+      const p = pestanas.find((x) => x.wc.id === d.webContentsId), s = sitioDe(d, p), e = antid.rastreador(d.url, s, aj().aprender ? almacen.datos.aprendidos : {});
+      if (e) { bloqueados++; if (p) { p.bloqueados++; p.empresas[e] = (p.empresas[e] || 0) + 1; avisar(); } return ok({ cancel: true }); }
+      if (aj().aprender && !esPrivada && s && antid.aprender(d.url, s, almacen.datos)) almacen.guardar();
+    }
+    ok({});
+  });
+  ses.webRequest.onBeforeSendHeaders((d, ok) => {
+    const h = d.requestHeaders;
+    if (aj().antidetect) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
+    const z = disfraz(); if (z) { const b = z.idioma.split('-')[0]; h['Accept-Language'] = b === 'en' ? `${z.idioma},en;q=0.9` : `${z.idioma},${b};q=0.9,en;q=0.7`; }
+    if (ajena(d)) for (const k of Object.keys(h)) if (k.toLowerCase() === 'cookie') delete h[k];
+    ok({ requestHeaders: h });
+  });
+  ses.webRequest.onHeadersReceived((d, ok) => {
+    if (!ajena(d)) return ok({});
+    const h = d.responseHeaders || {}; for (const k of Object.keys(h)) if (k.toLowerCase() === 'set-cookie') delete h[k];
+    ok({ responseHeaders: h });
+  });
+  const libres = new Set(['fullscreen', 'pointerLock', 'clipboard-sanitized-write', 'keyboardLock']);
+  const nombres = { media: 'usar tu cámara o micrófono', notifications: 'enviarte notificaciones', 'clipboard-read': 'leer tu portapapeles', openExternal: 'abrir otra aplicación' };
+  ses.setPermissionCheckHandler((_wc, permiso, origen) => libres.has(permiso) || permisos.get(`${esPrivada}|${permiso}|${sitio(origen)}`) === true);
+  ses.setPermissionRequestHandler(async (wc, permiso, ok, det) => {
+    if (libres.has(permiso)) return ok(true);
+    if (!nombres[permiso]) return ok(false);
+    const origen = sitio(det.requestingUrl || wc.getURL()), k = `${esPrivada}|${permiso}|${origen}`;
+    if (permiso !== 'openExternal' && permisos.has(k)) return ok(permisos.get(k));
+    const r = await dialog.showMessageBox(win, { type: 'question', message: `${origen} quiere ${nombres[permiso]}`, detail: det.externalURL ? String(det.externalURL).slice(0, 200) : '', buttons: ['No permitir', 'Permitir'], defaultId: 0, cancelId: 0, noLink: true });
+    permisos.set(k, r.response === 1); ok(r.response === 1);
+  });
+  ses.on('will-download', (_e, item) => {
+    const d = { id: ++sec, nombre: item.getFilename(), url: item.getURL(), estado: 'progreso', recibido: 0, total: item.getTotalBytes(), ruta: '', privada: esPrivada, item };
+    descargas.unshift(d);
+    const act = () => { d.recibido = item.getReceivedBytes(); d.total = item.getTotalBytes(); d.ruta = item.getSavePath(); avisar(); avisarPaginas('descargas'); };
+    item.on('updated', act);
+    item.once('done', (_x, s) => { act(); d.estado = s === 'completed' ? 'lista' : s === 'cancelled' ? 'cancelada' : 'fallida'; d.item = null; act(); });
+    act();
+  });
+}
+
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp' };
+async function servir(req) {
+  const u = new URL(req.url);
+  if (!PAGINAS[u.hostname]) return new Response('No existe', { status: 404 });
+  const f = u.pathname === '/' ? 'pagina.html' : path.basename(u.pathname);
+  try {
+    return new Response(await fs.readFile(path.join(__dirname, 'paginas', f)), { headers: { 'content-type': TIPOS[path.extname(f)] + '; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" } });
+  } catch { return new Response('No existe', { status: 404 }); }
+}
+
+// ---------- Pestañas ----------
+const politicaRTC = () => (vpn.activa() ? 'disable_non_proxied_udp' : aj().antidetect ? 'default_public_interface_only' : 'default');
+const PREF = (esPrivada) => ({ session: esPrivada ? privada : normal, preload: path.join(__dirname, 'preload-pagina.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, nodeIntegrationInSubFrames: true, spellcheck: false, plugins: true });
+
+function abrir(url = 'fenix://inicio/', { esPrivada = false, segundoPlano = false, wcExistente = null, despuesDe = null } = {}) {
+  const vista = new WebContentsView({ webPreferences: PREF(esPrivada), ...(wcExistente && { webContents: wcExistente }) });
+  const wc = vista.webContents;
+  const p = { id: ++sec, vista, wc, privada: esPrivada, titulo: '', icono: '', cargando: false, bloqueados: 0, empresas: {}, aviso: null, fallo: '' };
+  const i = despuesDe ? pestanas.indexOf(despuesDe) : -1;
+  i >= 0 ? pestanas.splice(i + 1, 0, p) : pestanas.push(p);
+  vista.setBackgroundColor('#ffffff'); vista.setVisible(false);
+  win.contentView.addChildView(vista);
+  wc.setWebRTCIPHandlingPolicy(politicaRTC());
+
+  wc.setWindowOpenHandler(({ url: u, disposition }) => {
+    if (u && !/^(https?:|about:blank|blob:|data:)/i.test(u)) return { action: 'deny' };
+    return { action: 'allow', outlivesOpener: true, overrideBrowserWindowOptions: { webPreferences: PREF(esPrivada) }, createWindow: (o) => abrir(null, { esPrivada, segundoPlano: disposition === 'background-tab', wcExistente: o.webContents, despuesDe: p }).wc };
+  });
+  const vigilar = (e) => { // una web no puede abrir páginas internas ni archivos locales
+    const marco = e.frame?.url || wc.getURL();
+    if ((interna(e.url) || /^file:/i.test(e.url)) && !interna(marco)) e.preventDefault();
+  };
+  wc.on('will-frame-navigate', vigilar);
+  wc.on('will-redirect', (e) => { if (interna(e.url) || /^file:/i.test(e.url)) e.preventDefault(); });
+  wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) { p.bloqueados = 0; p.empresas = {}; p.icono = ''; if (!e.url.startsWith('fenix://error')) p.fallo = ''; avisar(); } });
+  wc.on('did-start-loading', () => { p.cargando = true; avisar(); });
+  wc.on('did-stop-loading', () => { p.cargando = false; avisar(); });
+  wc.on('page-title-updated', (_e, t) => { p.titulo = t; anotar(p, true); avisar(); });
+  wc.on('page-favicon-updated', async (_e, l) => {
+    const u = wc.getURL();
+    p.icono = await traerIcono(wc.session, l[0]); if (wc.isDestroyed() || wc.getURL() !== u) return; avisar();
+  });
+  wc.on('did-navigate', () => { if (p === activa && /^http/.test(wc.getURL())) ultimaWeb = p; anotar(p); avisar(); });
+  wc.on('did-navigate-in-page', (_e, _u, principal) => { if (principal) avisar(); });
+  wc.on('did-fail-load', (_e, cod, desc, u, principal) => {
+    if (!principal || cod === -3 || interna(u)) return;
+    p.fallo = u;
+    wc.loadURL('fenix://error/?' + new URLSearchParams({ u, c: desc })).catch(() => {});
+  });
+  wc.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { p.fallo = wc.getURL(); wc.loadURL('fenix://error/?' + new URLSearchParams({ u: p.fallo, c: 'CRASH' })).catch(() => {}); } });
+  wc.on('enter-html-full-screen', () => { completa = true; acomodar(); });
+  wc.on('leave-html-full-screen', () => { completa = false; acomodar(); });
+  wc.on('found-in-page', (_e, r) => enviar('encontrado', { n: r.activeMatchOrdinal, total: r.matches }));
+  wc.on('zoom-changed', (_e, dir) => zoom(dir === 'in' ? 0.5 : -0.5));
+  wc.on('context-menu', (_e, m) => menuContexto(p, m));
+  wc.on('destroyed', () => quitar(p));
+  if (url) wc.loadURL(url).catch(() => {});
+  if (!segundoPlano || !activa) activar(p); else avisar();
+  return p;
+}
+async function traerIcono(ses, u) {
+  if (!u) return ''; if (u.startsWith('data:image/')) return u;
+  try {
+    const r = await ses.fetch(u, { signal: AbortSignal.timeout(8000) }), t = r.headers.get('content-type') || '';
+    const b = Buffer.from(await r.arrayBuffer());
+    return r.ok && b.length < 200000 && /^image\//.test(t) ? `data:${t.split(';')[0]};base64,${b.toString('base64')}` : '';
+  } catch { return ''; }
+}
+function activar(p) {
+  if (!p) return;
+  if (buscando) cerrarBuscar();
+  const antes = activa; activa = p; if (/^http/.test(p.wc.getURL())) ultimaWeb = p; acomodar(); p.vista.setVisible(true);
+  if (antes && antes !== p && pestanas.includes(antes)) antes.vista.setVisible(false);
+  avisar();
+  if (p.wc.getURL().startsWith('fenix://inicio') || !p.wc.getURL()) enfocarBarra(); else p.wc.focus();
+}
+function cerrar(p) {
+  if (!p) return;
+  if (!p.privada && !interna(p.wc.getURL())) cerradas.push(p.wc.getURL());
+  quitar(p); if (!p.wc.isDestroyed()) p.wc.close();
+}
+function quitar(p) {
+  const i = pestanas.indexOf(p); if (i < 0) return;
+  pestanas.splice(i, 1); if (ultimaWeb === p) ultimaWeb = null;
+  if (!win || win.isDestroyed()) return;
+  p.aviso?.cerrar?.(); p.aviso = null;
+  win.contentView.removeChildView(p.vista);
+  if (p.privada && !pestanas.some((x) => x.privada)) limpiarPrivada();
+  if (activa === p) { activa = null; completa = false; pestanas.length ? activar(pestanas[Math.min(i, pestanas.length - 1)]) : win.close(); } else avisar();
+}
+async function limpiarPrivada() {
+  for (const k of permisos.keys()) if (k.startsWith('true|')) permisos.delete(k);
+  for (let i = descargas.length; i--;) if (descargas[i].privada && !descargas[i].item) descargas.splice(i, 1);
+  await privada.clearStorageData(); await privada.clearCache(); await privada.clearAuthCache();
+}
+function acomodar() {
+  if (!win || win.isDestroyed()) return;
+  const { width, height } = win.getContentBounds(), y = completa ? 0 : ALTO + (buscando ? ALTO_BUSCAR : 0) + (avisoActual() ? ALTO_AVISO : 0);
+  ui.setBounds({ x: 0, y: 0, width, height: completa ? 0 : y });
+  if (activa) activa.vista.setBounds({ x: 0, y, width, height: Math.max(0, height - y) });
+}
+
+function resolver(t) {
+  t = String(t).trim();
+  if (!t) return null;
+  if (/^(https?|file|fenix|about|view-source):/i.test(t)) return t;
+  if (/^(localhost|\d{1,3}(\.\d{1,3}){3}|\[[\da-f:]+\])(:\d+)?([/?#].*)?$/i.test(t)) return 'http://' + t;
+  if (!/\s/.test(t) && /^[^/?#@]+\.[a-z\u00a1-\uffff]{2,}(:\d+)?([/?#].*)?$/i.test(t)) return 'https://' + t;
+  return (BUSCADORES[aj().buscador] || BUSCADORES.duckduckgo)[1] + encodeURIComponent(t);
+}
+function ir(t) { const u = resolver(t); if (u && activa) { activa.wc.loadURL(u).catch(() => {}); activa.wc.focus(); } }
+function irInterna(n) {
+  const u = `fenix://${n}/`, p = pestanas.find((x) => x.wc.getURL() === u);
+  if (p) return activar(p);
+  if (activa && activa.wc.getURL().startsWith('fenix://inicio')) { activa.wc.loadURL(u).catch(() => {}); activa.wc.focus(); } else abrir(u, { despuesDe: activa });
+}
+function anotar(p, soloTitulo) {
+  const url = p.wc.getURL(), h = almacen.datos.historial;
+  if (p.privada || !/^https?:/.test(url)) return;
+  if (h[0] && h[0].url === url) h[0].titulo = p.wc.getTitle() || url;
+  else if (!soloTitulo) { h.unshift({ url, titulo: p.wc.getTitle() || url, fecha: Date.now() }); h.length = Math.min(h.length, 5000); }
+  almacen.guardar();
+}
+
+// ---------- Avisos bajo la barra (guardar clave, acceso, actualización) ----------
+let avisoActualizacion = null;
+const avisoActual = () => activa?.aviso || avisoActualizacion;
+function ponerAviso(p, a) { if (p.aviso && p.aviso !== a) p.aviso.cerrar?.(); p.aviso = a && { id: ++sec, ...a }; acomodar(); avisar(); }
+function responderAviso(r) {
+  const a = avisoActual(); if (!a || a.id !== r.id) return;
+  if (a === avisoActualizacion) { avisoActualizacion = null; acomodar(); avisar(); if (r.ok) reiniciarYActualizar(); return; }
+  activa.aviso = null; acomodar(); avisar(); r.ok ? a.si(r) : r.nunca ? a.nunca?.() : a.cerrar?.();
+}
+function reiniciarYActualizar() { guardarSesion(); almacen.datos.restaurarUnaVez = true; almacen.guardarYa(); act.instalar(); }
+function guardarSesion() { almacen.datos.sesion = pestanas.filter((p) => !p.privada).map((p) => p.fallo || p.wc.getURL()).filter((u) => /^https?:/.test(u)).slice(0, 50); }
+act.on('cambio', (e) => { if (e.fase === 'lista') avisoActualizacion = { id: ++sec, texto: `La versión ${e.version} está lista.`, botonSi: 'Reiniciar y actualizar', botonNo: 'Al cerrar' }; acomodar(); avisar(); avisarPaginas('ajustes'); });
+
+ipcMain.on('clave-escrita', (e, d) => {
+  const p = pestanas.find((x) => x.wc === e.sender);
+  if (!p || p.privada || !aj().guardarClaves || !almacen.cifrable() && !process.env.FENIX_PRUEBA || e.senderFrame !== e.sender.mainFrame) return;
+  const origen = claves.origenValido(e.senderFrame.url), usuario = String(d?.usuario ?? '').slice(0, 300), clave = String(d?.clave ?? '').slice(0, 1000);
+  if (!origen || !clave || almacen.datos.noGuardar.includes(origen)) return;
+  const ya = claves.de(origen).find((c) => c.usuario === usuario); if (ya && ya.clave === clave) return;
+  ponerAviso(p, { texto: `${ya ? '¿Actualizar' : '¿Guardar'} la contraseña${usuario ? ' de ' + usuario : ''} para ${sitio(origen)}?`, botonSi: ya ? 'Actualizar' : 'Guardar', botonNo: 'Ahora no', botonNunca: ya ? '' : 'Nunca aquí',
+    si: () => { claves.poner(origen, usuario, clave); avisar(); avisarPaginas('claves'); }, nunca: () => { almacen.datos.noGuardar.push(origen); almacen.guardar(); } });
+});
+function rellenar(p, c) { if (claves.origenValido(p.wc.mainFrame.url) === c.origen) { p.wc.focus(); p.wc.send('rellenar', { origen: c.origen, usuario: c.usuario, clave: c.clave }); } }
+
+// ---------- Estado hacia la interfaz ----------
+let pend = false;
+const enviar = (n, d) => { if (ui && !ui.webContents.isDestroyed()) ui.webContents.send('evento', n, d); };
+function urlVisible(p) { const u = p.fallo || p.wc.getURL(); return u.startsWith('fenix://inicio') ? '' : u; }
+function avisar() {
+  if (pend) return; pend = true;
+  setTimeout(() => {
+    pend = false; if (win && !win.isDestroyed() && aj().restaurar) guardarSesion(); if (!win || win.isDestroyed() || ui.webContents.isDestroyed()) return;
+    const url = activa ? urlVisible(activa) : '';
+    ui.webContents.send('estado', {
+      pestanas: pestanas.map((p) => ({ id: p.id, titulo: interna(p.wc.getURL()) ? PAGINAS[sitio(p.wc.getURL())] : p.titulo || urlVisible(p) || 'Nueva pestaña', icono: p.icono, interna: interna(p.wc.getURL()) || !p.wc.getURL(), cargando: p.cargando, privada: p.privada })),
+      activa: activa?.id, url, cargando: !!activa?.cargando, privada: !!activa?.privada,
+      atras: !!activa?.wc.navigationHistory.canGoBack(), adelante: !!activa?.wc.navigationHistory.canGoForward(),
+      favorita: almacen.datos.favoritos.some((f) => f.url === url), marcable: /^https?:/.test(url), bloqueados: activa?.bloqueados || 0,
+      vpn: vpn.estado, antidetect: aj().antidetect, aviso: ((a) => a && { id: a.id, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
+      bajando: descargas.filter((d) => d.item).length,
+    });
+    win.setTitle(`${activa?.titulo || 'Nueva pestaña'} - Navegador Fénix`);
+  }, 30);
+}
+function avisarPaginas(que) { for (const p of pestanas) if (interna(p.wc.getURL())) p.wc.send('pagina-cambio', que); }
+vpn.on('cambio', () => { for (const p of pestanas) p.wc.setWebRTCIPHandlingPolicy(politicaRTC()); avisar(); avisarPaginas('vpn'); });
+
+// ---------- Acciones ----------
+const enfocarBarra = () => { ui.webContents.focus(); enviar('enfocar'); };
+function zoom(d) { if (activa) activa.wc.setZoomLevel(d === 0 ? 0 : Math.max(-4, Math.min(6, activa.wc.getZoomLevel() + d))); }
+function abrirBuscar() { buscando = true; acomodar(); ui.webContents.focus(); enviar('buscar', true); }
+function cerrarBuscar() { buscando = false; activa?.wc.stopFindInPage('keepSelection'); acomodar(); enviar('buscar', false); }
+function marcar() {
+  if (!activa) return; const url = urlVisible(activa), f = almacen.datos.favoritos, i = f.findIndex((x) => x.url === url);
+  if (!/^https?:/.test(url)) return;
+  i >= 0 ? f.splice(i, 1) : f.push({ url, titulo: activa.titulo || url });
+  almacen.guardar(); avisar(); avisarPaginas('favoritos');
+}
+const saltar = (n) => { const i = pestanas.indexOf(activa); activar(pestanas[(i + n + pestanas.length) % pestanas.length]); };
+const recargar = (sinCache) => { if (!activa) return; if (activa.fallo) return activa.wc.loadURL(activa.fallo).catch(() => {}); sinCache ? activa.wc.reloadIgnoringCache() : activa.wc.reload(); };
+const ORDENES = {
+  nueva: () => abrir(undefined, { esPrivada: !!activa?.privada }), privada: () => abrir(undefined, { esPrivada: true }),
+  activar: (id) => activar(pestanas.find((p) => p.id === id)), cerrar: (id) => cerrar(pestanas.find((p) => p.id === id)),
+  mover: ({ id, antes }) => { const p = pestanas.find((x) => x.id === id); if (!p || id === antes) return; pestanas.splice(pestanas.indexOf(p), 1); const j = pestanas.findIndex((x) => x.id === antes); pestanas.splice(j < 0 ? pestanas.length : j, 0, p); avisar(); },
+  atras: () => activa?.wc.navigationHistory.goBack(), adelante: () => activa?.wc.navigationHistory.goForward(),
+  recargar: () => recargar(), detener: () => activa?.wc.stop(), inicio: () => ir('fenix://inicio/'), ir, marcar,
+  interna: (n) => PAGINAS[n] && irInterna(n), foco: () => activa?.wc.focus(),
+  buscar: ({ texto, atras, sigue }) => texto ? activa?.wc.findInPage(texto, { forward: !atras, findNext: !sigue }) : activa?.wc.stopFindInPage('clearSelection'),
+  cerrarBuscar: () => { cerrarBuscar(); activa?.wc.focus(); },
+  aviso: responderAviso,
+  claves: ({ x, y }) => {
+    const p = activa, l = p ? claves.de(p.wc.getURL()) : []; if (!l.length) return;
+    if (l.length === 1) return rellenar(p, l[0]);
+    Menu.buildFromTemplate(l.map((c) => ({ label: c.usuario || '(sin usuario)', click: () => rellenar(p, c) }))).popup({ window: win, x: Math.round(x), y: Math.round(y) });
+  },
+  rastreadores: ({ x, y }) => {
+    const l = Object.entries(activa?.empresas || {}).sort((a, b) => b[1] - a[1]); if (!l.length) return;
+    Menu.buildFromTemplate([{ label: 'Intentaron rastrearte aquí', enabled: false }, ...l.slice(0, 20).map(([n, c]) => ({ label: `${n} (${c})`, enabled: false })), { type: 'separator' }, { label: 'Abrir Antideteck Fénix', click: () => irInterna('antideteck') }]).popup({ window: win, x: Math.round(x), y: Math.round(y) });
+  },
+  menu: ({ x, y }) => Menu.buildFromTemplate(menuPrincipal()).popup({ window: win, x: Math.round(x), y: Math.round(y) }),
+};
+const traducir = () => { const u = activa && urlVisible(activa); if (/^https?:/.test(u || '')) abrir('https://translate.google.com/translate?sl=auto&tl=es&u=' + encodeURIComponent(u), { esPrivada: activa.privada, despuesDe: activa }); };
+const reabrir = () => { const u = cerradas.pop(); if (u) abrir(u); };
+function menuPrincipal() {
+  const i = (label, accelerator, click) => ({ label, accelerator, click, registerAccelerator: false }), s = { type: 'separator' };
+  return [...(act.estado.fase === 'lista' ? [i('Reiniciar y actualizar', undefined, reiniciarYActualizar), s] : []), i('Nueva pestaña', 'CmdOrCtrl+T', ORDENES.nueva), i('Nueva pestaña privada', 'CmdOrCtrl+Shift+N', ORDENES.privada), i('Reabrir pestaña cerrada', 'CmdOrCtrl+Shift+T', reabrir), s,
+    i('Favoritos', 'CmdOrCtrl+Shift+O', () => irInterna('favoritos')), i('Historial', 'CmdOrCtrl+H', () => irInterna('historial')), i('Descargas', 'CmdOrCtrl+J', () => irInterna('descargas')), i('Contraseñas', undefined, () => irInterna('claves')), s,
+    i('VPN Fénix', undefined, () => irInterna('vpn')), i('Antideteck Fénix', undefined, () => irInterna('antideteck')), s,
+    i('Buscar en la página', 'CmdOrCtrl+F', abrirBuscar), i('Traducir al español', undefined, traducir), i('Imprimir…', 'CmdOrCtrl+P', () => activa?.wc.print()), i('Acercar', 'CmdOrCtrl+Plus', () => zoom(0.5)), i('Alejar', 'CmdOrCtrl+-', () => zoom(-0.5)), i('Tamaño normal', 'CmdOrCtrl+0', () => zoom(0)), s,
+    i('Herramientas de desarrollo', 'F12', () => activa?.wc.toggleDevTools()), i('Ajustes', 'CmdOrCtrl+,', () => irInterna('ajustes')), i('Salir', 'CmdOrCtrl+Q', () => app.quit())];
+}
+function atajos() {
+  const oculto = (accelerator, click) => ({ label: accelerator, accelerator, click, visible: false, acceleratorWorksWhenHidden: true });
+  const fijo = menuPrincipal().map((m) => ({ ...m, registerAccelerator: true }));
+  fijo.push(oculto('CmdOrCtrl+W', () => cerrar(activa)), oculto('CmdOrCtrl+L', enfocarBarra), oculto('F6', enfocarBarra), oculto('CmdOrCtrl+D', marcar), oculto('CmdOrCtrl+R', () => recargar()), oculto('F5', () => recargar()), oculto('CmdOrCtrl+Shift+R', () => recargar(true)),
+    oculto('Alt+Left', ORDENES.atras), oculto('Alt+Right', ORDENES.adelante), oculto('Ctrl+Tab', () => saltar(1)), oculto('Ctrl+Shift+Tab', () => saltar(-1)), oculto('CmdOrCtrl+=', () => zoom(0.5)), oculto('F11', () => win.setFullScreen(!win.isFullScreen())));
+  for (let n = 1; n <= 9; n++) fijo.push(oculto(`CmdOrCtrl+${n}`, () => activar(n === 9 ? pestanas.at(-1) : pestanas[n - 1])));
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'Fénix', submenu: fijo }, { role: 'editMenu', label: 'Editar' }]));
+}
+function menuContexto(p, m) {
+  const t = [], s = { type: 'separator' }, wc = p.wc, hist = wc.navigationHistory;
+  if (/^https?:/.test(m.linkURL)) t.push({ label: 'Abrir enlace en pestaña nueva', click: () => abrir(m.linkURL, { esPrivada: p.privada, segundoPlano: true, despuesDe: p }) }, { label: 'Abrir enlace en pestaña privada', click: () => abrir(m.linkURL, { esPrivada: true, despuesDe: p }) }, { label: 'Copiar enlace', click: () => clipboard.writeText(m.linkURL) }, s);
+  if (m.mediaType === 'image') t.push({ label: 'Guardar imagen', click: () => wc.downloadURL(m.srcURL) }, { label: 'Copiar imagen', click: () => wc.copyImageAt(m.x, m.y) }, s);
+  if (m.isEditable) t.push({ label: 'Deshacer', role: 'undo' }, { label: 'Cortar', role: 'cut' }, { label: 'Copiar', role: 'copy' }, { label: 'Pegar', role: 'paste' }, { label: 'Seleccionar todo', role: 'selectAll' }, s);
+  else if (m.selectionText.trim()) { const q = m.selectionText.trim(); t.push({ label: 'Copiar', role: 'copy' }, { label: `Buscar “${q.slice(0, 30)}”`, click: () => abrir((BUSCADORES[aj().buscador] || BUSCADORES.duckduckgo)[1] + encodeURIComponent(q), { esPrivada: p.privada, despuesDe: p }) }, s); }
+  t.push({ label: 'Atrás', enabled: hist.canGoBack(), click: () => hist.goBack() }, { label: 'Adelante', enabled: hist.canGoForward(), click: () => hist.goForward() }, { label: 'Recargar', click: () => recargar() }, s, { label: 'Inspeccionar', click: () => wc.inspectElement(m.x, m.y) });
+  Menu.buildFromTemplate(t).popup({ window: win });
+}
+
+// ---------- Mensajes ----------
+ipcMain.on('ui', (e, n, d) => { if (e.sender === ui?.webContents && Object.hasOwn(ORDENES, n)) ORDENES[n](d); });
+ipcMain.handle('ui-sugerir', (e, t) => {
+  if (e.sender !== ui?.webContents) return [];
+  t = String(t).toLowerCase(); const vistos = new Set(), r = [];
+  for (const x of [...almacen.datos.favoritos, ...almacen.datos.historial]) {
+    if (r.length >= 6) break;
+    if (!vistos.has(x.url) && (x.url.toLowerCase().includes(t) || x.titulo.toLowerCase().includes(t))) { vistos.add(x.url); r.push({ url: x.url, titulo: x.titulo }); }
+  }
+  return r;
+});
+ipcMain.on('huella', (e, host) => {
+  if (!aj().antidetect) { e.returnValue = null; return; }
+  let h = host; if (h === null) { try { h = sitio(e.senderFrame.top.url); } catch { h = ''; } }
+  const p = pestanas.find((x) => x.wc === e.sender);
+  const z = disfraz();
+  e.returnValue = { zona: z?.zona, idioma: z?.idioma, semilla: crypto.createHmac('sha256', secreto).update((p?.privada ? 'p|' : 'n|') + h).digest().readInt32LE(0) };
+});
+const elegido = () => { const v = almacen.leerVpn(); return v.lista.find((x) => x.id === v.elegido) || v.lista[0] || null; };
+function guardarServidor(c, id) {
+  const v = almacen.leerVpn(), viejo = v.lista.find((x) => x.id === id);
+  if (viejo) { if (!c.clave && viejo.host === c.host) c.clave = viejo.clave; v.lista[v.lista.indexOf(viejo)] = { ...c, id }; }
+  else v.lista.push({ ...c, id: id = Math.max(0, ...v.lista.map((x) => x.id)) + 1 });
+  if (!vpn.activa() || !v.elegido) v.elegido = id;
+  almacen.ponerVpn(v);
+  if (viejo && vpn.activa() && v.elegido === id) vpn.conectar(elegido());
+  return id;
+}
+async function elegirArchivo(nombre, extensions) {
+  const r = await dialog.showOpenDialog(win, { title: nombre, filters: [{ name: nombre, extensions }], properties: ['openFile'] }); if (r.canceled) return null;
+  if ((await fs.stat(r.filePaths[0])).size > 30e6) throw new Error('El archivo es demasiado grande.');
+  return fs.readFile(r.filePaths[0], 'utf8');
+}
+const ACC = {
+  datos: () => ({
+    ajustes: aj(), buscadores: Object.entries(BUSCADORES).map(([id, [n]]) => ({ id, nombre: n })), favoritos: almacen.datos.favoritos, vpn: vpn.estado, bloqueados,
+    ...((v) => ({ elegido: v.elegido, servidores: v.lista.map(({ clave, texto, ...c }) => ({ ...c, tieneClave: !!clave })) }))(almacen.leerVpn()),
+    aprendidos: Object.keys(almacen.datos.aprendidos), dominios: antid.totalDominios, pagina: ultimaWeb && { sitio: sitio(ultimaWeb.wc.getURL()), empresas: Object.entries(ultimaWeb.empresas).sort((a, b) => b[1] - a[1]) },
+    cifrable: almacen.cifrable(), actualizacion: act.estado,
+    version: app.getVersion(), chromium: process.versions.chrome, electron: process.versions.electron,
+  }),
+  historial: (q) => { const t = String(q || '').toLowerCase(); return almacen.datos.historial.filter((h) => !t || (h.url + h.titulo).toLowerCase().includes(t)).slice(0, 300); },
+  borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) almacen.datos.observados = {}; almacen.guardar(); },
+  borrarFavorito: (url) => { almacen.datos.favoritos = almacen.datos.favoritos.filter((f) => f.url !== url); almacen.guardar(); avisar(); },
+  ajuste: async ({ clave, valor }) => {
+    if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar'].includes(clave) || typeof valor !== 'boolean') return;
+    aj()[clave] = valor; almacen.guardar();
+    for (const p of pestanas) p.wc.setWebRTCIPHandlingPolicy(politicaRTC());
+    if (clave === 'killSwitch' && !valor && vpn.estado.fase === 'error') await vpn.desconectar();
+    avisar();
+  },
+  buscar: (t) => ir(t),
+  buscarActualizacion: () => act.buscar(), instalarActualizacion: () => reiniciarYActualizar(),
+  claves: () => ({ lista: claves.lista().map(({ clave, ...c }) => c), nunca: almacen.datos.noGuardar }),
+  claveVer: (id) => claves.lista().find((c) => c.id === id)?.clave,
+  claveCopiar: (id) => { const c = claves.lista().find((x) => x.id === id); if (!c) return; clipboard.writeText(c.clave); setTimeout(() => { if (clipboard.readText() === c.clave) clipboard.clear(); }, 45000); },
+  claveQuitar: (id) => claves.quitar(id),
+  importarClaves: async () => { const t = await elegirArchivo('Contraseñas exportadas de Chrome', ['csv']); return t === null ? null : claves.importar(t); },
+  importarFavoritos: async () => {
+    const t = await elegirArchivo('Favoritos exportados de Chrome', ['html', 'htm']); if (t === null) return null;
+    const f = almacen.datos.favoritos, ya = new Set(f.map((x) => x.url)), n = claves.favoritosDeHtml(t).filter((x) => !ya.has(x.url) && ya.add(x.url)); f.push(...n); almacen.guardar(); avisar(); return n.length;
+  },
+  descargas: () => descargas.map(({ item, ...d }) => d),
+  descarga: ({ id, que }) => { const d = descargas.find((x) => x.id === id); if (!d) return; if (que === 'cancelar') d.item?.cancel(); if (que === 'carpeta' && d.ruta) shell.showItemInFolder(d.ruta); if (que === 'quitar' && !d.item) descargas.splice(descargas.indexOf(d), 1); avisarPaginas('descargas'); },
+  vpnArchivo: async () => {
+    const r = await dialog.showOpenDialog(win, { title: 'Elige tu archivo de WireGuard', filters: [{ name: 'WireGuard', extensions: ['conf'] }], properties: ['openFile'] });
+    if (r.canceled) return null;
+    if ((await fs.stat(r.filePaths[0])).size > 65536) throw new Error('Ese archivo es demasiado grande para ser de WireGuard.');
+    guardarServidor(vpn.validar({ tipo: 'wireguard', texto: await fs.readFile(r.filePaths[0], 'utf8'), nombre: path.basename(r.filePaths[0], '.conf') })); return true;
+  },
+  vpnGuardar: (c) => guardarServidor(vpn.validar(c), c.id),
+  vpnPais: (pais) => { const c = elegido(); if (c?.tipo === 'pais') guardarServidor(vpn.validar({ ...c, pais }), c.id); },
+  vpnOlvidar: async (id) => { const v = almacen.leerVpn(); if (v.elegido === id && vpn.activa()) await vpn.desconectar(); v.lista = v.lista.filter((x) => x.id !== id); if (v.elegido === id) v.elegido = v.lista[0]?.id ?? null; almacen.ponerVpn(v); },
+  vpnConectar: (id) => { const v = almacen.leerVpn(); if (id) { v.elegido = id; almacen.ponerVpn(v); } const c = elegido(); if (!c) throw new Error('Primero agrega un servidor.'); vpn.conectar(c); },
+  olvidarRastreador: (d) => { delete almacen.datos.aprendidos[d]; if (!almacen.datos.noAprender.includes(d)) almacen.datos.noAprender.push(d); almacen.guardar(); },
+  vpnDesconectar: () => vpn.desconectar(),
+  borrarDatos: async () => { almacen.datos.historial = []; almacen.datos.observados = {}; almacen.guardar(); await normal.clearCache(); await normal.clearStorageData(); await normal.clearAuthCache(); permisos.clear(); },
+  nuevaIdentidad: async () => {
+    secreto = crypto.randomBytes(32); permisos.clear();
+    for (const s of [normal, privada]) { await s.clearStorageData(); await s.clearCache(); await s.clearAuthCache(); await s.closeAllConnections(); }
+    for (const p of pestanas) if (!interna(p.wc.getURL())) p.wc.reload();
+  },
+};
+ipcMain.handle('pagina', async (e, accion, d) => {
+  if (!e.senderFrame || e.senderFrame.parent || !interna(e.senderFrame.url) || !Object.hasOwn(ACC, accion)) throw new Error('No permitido');
+  try { return { ok: await ACC[accion](d) }; } catch (x) { return { error: x.message }; }
+});
+
+app.on('login', (e, _wc, _d, info, ok) => { const c = info.isProxy && vpn.credenciales(`${_wc?.id}|${_d.url}`); if (c) { e.preventDefault(); return ok(...c); }
+  const p = !info.isProxy && pestanas.find((x) => x.wc === _wc); if (!p) return; // sitio que pide usuario y clave (HTTP)
+  e.preventDefault(); let hecho = false; const fin = (...a) => { if (!hecho) { hecho = true; ok(...a); } };
+  ponerAviso(p, { texto: `${info.host} pide usuario y contraseña.`, campos: true, botonSi: 'Entrar', botonNo: 'Cancelar', si: (r) => fin(String(r.usuario || ''), String(r.clave || '')), cerrar: () => fin() });
+});
+
+// ---------- Arranque ----------
+const urlDeArgs = (a) => a.slice(1).find((x) => /^https?:\/\//i.test(x));
+app.on('second-instance', (_e, args) => { if (!win) return; if (win.isMinimized()) win.restore(); win.focus(); const u = urlDeArgs(args); if (u) abrir(u); });
+app.whenReady().then(async () => {
+  almacen.cargar();
+  normal = session.fromPartition('persist:fenix'); privada = session.fromPartition('privada');
+  prepararSesion(normal, false); prepararSesion(privada, true);
+  const red = act.iniciar(vpn.credenciales); // el actualizador también respeta la VPN y el kill switch
+  vpn.iniciar([normal, privada, ...(red ? [red] : [])], { killSwitch: () => aj().killSwitch });
+  const c = aj().vpnAlIniciar && elegido();
+  if (c) { await vpn.bloquear(); vpn.conectar(c, { automatica: true }); } // nada sale directo mientras conecta
+  crearVentana(); act.programar();
+});
+function crearVentana() {
+  win = new BaseWindow({ width: 1280, height: 820, minWidth: 620, minHeight: 420, title: 'Navegador Fénix', backgroundColor: '#14261a', icon: path.join(__dirname, 'ui', 'icono.png'),
+    titleBarStyle: 'hidden', ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#14261a', symbolColor: '#f1ead2', height: 40 } }) });
+  ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui', 'preload.js'), sandbox: true, contextIsolation: true } });
+  ui.setBackgroundColor('#14261a'); win.contentView.addChildView(ui);
+  ui.webContents.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  ui.webContents.on('will-navigate', (e) => e.preventDefault());
+  ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  ui.webContents.on('did-finish-load', () => { avisar(); if (activa?.wc.getURL().startsWith('fenix://inicio')) enfocarBarra(); });
+  win.on('resize', acomodar);
+  win.on('close', () => { if (aj().restaurar) guardarSesion(); });
+  win.on('closed', () => { vpn.cerrar(); almacen.guardarYa(); for (const p of pestanas.splice(0)) if (!p.wc.isDestroyed()) p.wc.close(); app.quit(); });
+  atajos();
+  const previas = aj().restaurar || almacen.datos.restaurarUnaVez ? almacen.datos.sesion : []; almacen.datos.restaurarUnaVez = false; almacen.guardar();
+  const u = urlDeArgs(process.argv); for (const x of previas) abrir(x, { segundoPlano: true });
+  if (u || !previas.length) abrir(u || undefined);
+}
+app.on('window-all-closed', () => app.quit());
+app.on('before-quit', () => { vpn.cerrar(); almacen.guardarYa(); });
+if (process.env.FENIX_PRUEBA && !app.isPackaged) require('../test/dentro.js')({ get pestanas() { return pestanas; }, get activa() { return activa; }, get ui() { return ui; }, get win() { return win; }, abrir, ir, resolver, vpn, almacen, ORDENES, ACC, antid, claves, act, responderAviso, avisoActual, guardarServidor, elegido, sesiones: () => [normal, privada] });

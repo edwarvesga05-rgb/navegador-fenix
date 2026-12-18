@@ -1,0 +1,87 @@
+{
+  "name": "navegador-fenix",
+  "version": "0.3.0",
+  "description": "Navegador Fénix: navegador sobre Chromium con VPN y protección contra huella digital",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/ejecutar.js",
+    "empaquetar": "electron-builder --win --publish never",
+    "compilar-vpn": "sh scripts/compilar-vpn.sh"
+  },
+  "author": "Navegador Fenix",
+  "license": "UNLICENSED",
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "Navegador Fenix",
+  "private": true,
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "build": {
+    "appId": "com.navegadorfenix.app",
+    "productName": "Navegador Fenix",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "es",
+      "es-419",
+      "en-US"
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "onlyLoadAppFromAsar": true,
+      "enableCookieEncryption": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "src/ui/icono.ico",
+      "executableName": "NavegadorFenix",
+      "extraResources": [
+        {
+          "from": "bin/win32-x64",
+          "to": "win32-x64"
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "Navegador-Fenix-Instalador-${version}.${ext}",
+      "shortcutName": "Navegador Fenix"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Network",
+      "icon": "src/ui/icono.png",
+      "executableName": "navegador-fenix",
+      "extraResources": [
+        {
+          "from": "bin/linux-x64",
+          "to": "linux-x64"
+        }
+      ]
+    }
+  },
+  "overrides": {
+    "semver": "^7.8.6"
+  }
+}

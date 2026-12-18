@@ -1,0 +1,83 @@
+# Cada 6 horas busca un motor Chromium (Electron) más nuevo. Si lo hay, prueba el
+# navegador y, solo si todo pasa, publica el instalador. También publica cuando subes
+# un cambio con un número de versión nuevo en package.json.
+name: Actualizar y publicar
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+concurrency:
+  group: publicar
+jobs:
+  probar:
+    runs-on: ubuntu-latest
+    outputs:
+      publicar: ${{ steps.decidir.outputs.publicar }}
+      commit: ${{ steps.decidir.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+          cache-dependency-path: vpn-go/go.sum
+      - run: npm ci
+      - id: motor
+        run: node scripts/nueva-version.mjs
+      - id: falta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.motor.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then echo "falta=no" >> "$GITHUB_OUTPUT"; else echo "falta=si" >> "$GITHUB_OUTPUT"; fi
+      - name: Probar el navegador
+        if: steps.falta.outputs.falta == 'si'
+        run: |
+          sh scripts/compilar-vpn.sh
+          (cd vpn-go && go build -o ../test/servidor-wg ./prueba)
+          xvfb-run -a -s "-screen 0 1400x900x24" npm test
+      - name: Guardar el motor nuevo
+        if: steps.motor.outputs.cambio == 'si'
+        env:
+          MOTOR: ${{ steps.motor.outputs.motor }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Actualizar motor a Electron $MOTOR" package.json package-lock.json
+          git push
+      - id: decidir
+        env:
+          FALTA: ${{ steps.falta.outputs.falta }}
+        run: |
+          echo "publicar=$FALTA" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  publicar:
+    needs: probar
+    if: needs.probar.outputs.publicar == 'si'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.probar.outputs.commit }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.24'
+          cache-dependency-path: vpn-go/go.sum
+      - run: npm ci
+      - name: Compilar el cliente VPN
+        shell: bash
+        run: sh scripts/compilar-vpn.sh
+      - name: Crear y publicar el instalador
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: npx electron-builder --win --publish always -c.publish.provider=github -c.publish.owner="$GITHUB_REPOSITORY_OWNER" -c.publish.repo="${GITHUB_REPOSITORY#*/}" -c.publish.releaseType=release
