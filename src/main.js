@@ -1,4 +1,4 @@
-const { app, BaseWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard } = require('electron');
+const { app, BaseWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard, systemPreferences } = require('electron');
 const path = require('path'), fs = require('fs/promises'), crypto = require('crypto');
 const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar');
 
@@ -14,6 +14,7 @@ const BUSCADORES = {
   brave: ['Brave Search', 'https://search.brave.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='],
 };
 const PAGINAS = { inicio: 'Nueva pestaña', favoritos: 'Favoritos', historial: 'Historial', descargas: 'Descargas', vpn: 'VPN Fénix', antideteck: 'Antideteck Fénix', ajustes: 'Ajustes', claves: 'Contraseñas', error: 'No se pudo abrir' };
+const MAC = process.platform === 'darwin';
 const ALTO = 88, ALTO_BUSCAR = 44, ALTO_AVISO = 48;
 
 let win, ui, normal, privada, pestanas = [], activa = null, ultimaWeb = null, buscando = false, completa = false, sec = 0;
@@ -63,7 +64,9 @@ function prepararSesion(ses, esPrivada) {
     const origen = sitio(det.requestingUrl || wc.getURL()), k = `${esPrivada}|${permiso}|${origen}`;
     if (permiso !== 'openExternal' && permisos.has(k)) return ok(permisos.get(k));
     const r = await dialog.showMessageBox(win, { type: 'question', message: `${origen} quiere ${nombres[permiso]}`, detail: det.externalURL ? String(det.externalURL).slice(0, 200) : '', buttons: ['No permitir', 'Permitir'], defaultId: 0, cancelId: 0, noLink: true });
-    permisos.set(k, r.response === 1); ok(r.response === 1);
+    let si = r.response === 1;
+    if (si && MAC && permiso === 'media') for (const t of det.mediaTypes || []) si = await systemPreferences.askForMediaAccess(t === 'audio' ? 'microphone' : 'camera') && si;
+    permisos.set(k, si); ok(si);
   });
   ses.on('will-download', (_e, item) => {
     const d = { id: ++sec, nombre: item.getFilename(), url: item.getURL(), estado: 'progreso', recibido: 0, total: item.getTotalBytes(), ruta: '', privada: esPrivada, item };
@@ -286,18 +289,18 @@ const reabrir = () => { const u = cerradas.pop(); if (u) abrir(u); };
 function menuPrincipal() {
   const i = (label, accelerator, click) => ({ label, accelerator, click, registerAccelerator: false }), s = { type: 'separator' };
   return [...(act.estado.fase === 'lista' ? [i('Reiniciar y actualizar', undefined, reiniciarYActualizar), s] : []), i('Nueva pestaña', 'CmdOrCtrl+T', ORDENES.nueva), i('Nueva pestaña privada', 'CmdOrCtrl+Shift+N', ORDENES.privada), i('Reabrir pestaña cerrada', 'CmdOrCtrl+Shift+T', reabrir), s,
-    i('Favoritos', 'CmdOrCtrl+Shift+O', () => irInterna('favoritos')), i('Historial', 'CmdOrCtrl+H', () => irInterna('historial')), i('Descargas', 'CmdOrCtrl+J', () => irInterna('descargas')), i('Contraseñas', undefined, () => irInterna('claves')), s,
+    i('Favoritos', 'CmdOrCtrl+Shift+O', () => irInterna('favoritos')), i('Historial', MAC ? 'Cmd+Y' : 'CmdOrCtrl+H', () => irInterna('historial')), i('Descargas', 'CmdOrCtrl+J', () => irInterna('descargas')), i('Contraseñas', undefined, () => irInterna('claves')), s,
     i('VPN Fénix', undefined, () => irInterna('vpn')), i('Antideteck Fénix', undefined, () => irInterna('antideteck')), s,
     i('Buscar en la página', 'CmdOrCtrl+F', abrirBuscar), i('Traducir al español', undefined, traducir), i('Imprimir…', 'CmdOrCtrl+P', () => activa?.wc.print()), i('Acercar', 'CmdOrCtrl+Plus', () => zoom(0.5)), i('Alejar', 'CmdOrCtrl+-', () => zoom(-0.5)), i('Tamaño normal', 'CmdOrCtrl+0', () => zoom(0)), s,
-    i('Herramientas de desarrollo', 'F12', () => activa?.wc.toggleDevTools()), i('Ajustes', 'CmdOrCtrl+,', () => irInterna('ajustes')), i('Salir', 'CmdOrCtrl+Q', () => app.quit())];
+    i('Herramientas de desarrollo', MAC ? 'Alt+Cmd+I' : 'F12', () => activa?.wc.toggleDevTools()), i('Ajustes', 'CmdOrCtrl+,', () => irInterna('ajustes')), i('Salir', 'CmdOrCtrl+Q', () => app.quit())];
 }
 function atajos() {
   const oculto = (accelerator, click) => ({ label: accelerator, accelerator, click, visible: false, acceleratorWorksWhenHidden: true });
   const fijo = menuPrincipal().map((m) => ({ ...m, registerAccelerator: true }));
   fijo.push(oculto('CmdOrCtrl+W', () => cerrar(activa)), oculto('CmdOrCtrl+L', enfocarBarra), oculto('F6', enfocarBarra), oculto('CmdOrCtrl+D', marcar), oculto('CmdOrCtrl+R', () => recargar()), oculto('F5', () => recargar()), oculto('CmdOrCtrl+Shift+R', () => recargar(true)),
-    oculto('Alt+Left', ORDENES.atras), oculto('Alt+Right', ORDENES.adelante), oculto('Ctrl+Tab', () => saltar(1)), oculto('Ctrl+Shift+Tab', () => saltar(-1)), oculto('CmdOrCtrl+=', () => zoom(0.5)), oculto('F11', () => win.setFullScreen(!win.isFullScreen())));
+    oculto(MAC ? 'Cmd+[' : 'Alt+Left', ORDENES.atras), oculto(MAC ? 'Cmd+]' : 'Alt+Right', ORDENES.adelante), oculto('Ctrl+Tab', () => saltar(1)), oculto('Ctrl+Shift+Tab', () => saltar(-1)), oculto('CmdOrCtrl+=', () => zoom(0.5)), oculto('F11', () => win.setFullScreen(!win.isFullScreen())));
   for (let n = 1; n <= 9; n++) fijo.push(oculto(`CmdOrCtrl+${n}`, () => activar(n === 9 ? pestanas.at(-1) : pestanas[n - 1])));
-  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'Fénix', submenu: fijo }, { role: 'editMenu', label: 'Editar' }]));
+  Menu.setApplicationMenu(Menu.buildFromTemplate([{ label: 'Fénix', submenu: fijo }, { role: 'editMenu', label: 'Editar' }, ...(MAC ? [{ role: 'windowMenu', label: 'Ventana' }] : [])]));
 }
 function menuContexto(p, m) {
   const t = [], s = { type: 'separator' }, wc = p.wc, hist = wc.navigationHistory;
@@ -348,7 +351,7 @@ const ACC = {
     ...((v) => ({ elegido: v.elegido, servidores: v.lista.map(({ clave, texto, ...c }) => ({ ...c, tieneClave: !!clave })) }))(almacen.leerVpn()),
     aprendidos: Object.keys(almacen.datos.aprendidos), dominios: antid.totalDominios, pagina: ultimaWeb && { sitio: sitio(ultimaWeb.wc.getURL()), empresas: Object.entries(ultimaWeb.empresas).sort((a, b) => b[1] - a[1]) },
     cifrable: almacen.cifrable(), actualizacion: act.estado,
-    version: app.getVersion(), chromium: process.versions.chrome, electron: process.versions.electron,
+    version: app.getVersion(), mac: MAC, chromium: process.versions.chrome, electron: process.versions.electron,
   }),
   historial: (q) => { const t = String(q || '').toLowerCase(); return almacen.datos.historial.filter((h) => !t || (h.url + h.titulo).toLowerCase().includes(t)).slice(0, 300); },
   borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) almacen.datos.observados = {}; almacen.guardar(); },
@@ -405,6 +408,8 @@ app.on('login', (e, _wc, _d, info, ok) => { const c = info.isProxy && vpn.creden
 
 // ---------- Arranque ----------
 const urlDeArgs = (a) => a.slice(1).find((x) => /^https?:\/\//i.test(x));
+// macOS: enlaces abiertos desde otras apps
+app.on('open-url', (e, u) => { e.preventDefault(); if (/^https?:\/\//i.test(u)) app.whenReady().then(() => setTimeout(() => { if (win && !win.isDestroyed()) { win.show(); abrir(u); } }, 300)); });
 app.on('second-instance', (_e, args) => { if (!win) return; if (win.isMinimized()) win.restore(); win.focus(); const u = urlDeArgs(args); if (u) abrir(u); });
 app.whenReady().then(async () => {
   almacen.cargar();
@@ -418,10 +423,10 @@ app.whenReady().then(async () => {
 });
 function crearVentana() {
   win = new BaseWindow({ width: 1280, height: 820, minWidth: 620, minHeight: 420, title: 'Navegador Fénix', backgroundColor: '#14261a', icon: path.join(__dirname, 'ui', 'icono.png'),
-    titleBarStyle: 'hidden', ...(process.platform === 'darwin' ? {} : { titleBarOverlay: { color: '#14261a', symbolColor: '#f1ead2', height: 40 } }) });
+    titleBarStyle: 'hidden', ...(MAC ? { trafficLightPosition: { x: 14, y: 13 } } : { titleBarOverlay: { color: '#14261a', symbolColor: '#f1ead2', height: 40 } }) });
   ui = new WebContentsView({ webPreferences: { preload: path.join(__dirname, 'ui', 'preload.js'), sandbox: true, contextIsolation: true } });
   ui.setBackgroundColor('#14261a'); win.contentView.addChildView(ui);
-  ui.webContents.loadFile(path.join(__dirname, 'ui', 'index.html'));
+  ui.webContents.loadFile(path.join(__dirname, 'ui', 'index.html'), { query: { so: process.platform } });
   ui.webContents.on('will-navigate', (e) => e.preventDefault());
   ui.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   ui.webContents.on('did-finish-load', () => { avisar(); if (activa?.wc.getURL().startsWith('fenix://inicio')) enfocarBarra(); });

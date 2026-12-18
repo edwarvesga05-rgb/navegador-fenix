@@ -32,7 +32,7 @@ function menuPaises(elegido, alElegir) {
 let editando = null;
 
 function actualizacion(d) {
-  const a = d.actualizacion, [t, x] = { 'sin-canal': ['Sin canal de actualizaciones', 'Esta copia no se actualiza sola. Instala la versión publicada en tu repositorio de GitHub.'], 'al-dia': ['Navegador Fénix está al día', a.revisado ? 'Última revisión: ' + new Date(a.revisado).toLocaleString('es') : 'Se revisa al abrir y cada 4 horas.'], buscando: ['Buscando actualizaciones…', ''], descargando: [`Descargando la versión ${a.version}`, `${a.porcentaje} %`], lista: [`La versión ${a.version} está lista`, 'Se instala al cerrar el navegador.'], error: ['No se pudo actualizar', a.mensaje] }[a.fase];
+  const a = d.actualizacion, [t, x] = { 'sin-canal': ['Sin canal de actualizaciones', d.mac ? 'En Mac, las versiones nuevas se instalan a mano.' : 'Esta copia no se actualiza sola. Instala la versión publicada en tu repositorio de GitHub.'], 'al-dia': ['Navegador Fénix está al día', a.revisado ? 'Última revisión: ' + new Date(a.revisado).toLocaleString('es') : 'Se revisa al abrir y cada 4 horas.'], buscando: ['Buscando actualizaciones…', ''], descargando: [`Descargando la versión ${a.version}`, `${a.porcentaje} %`], lista: [`La versión ${a.version} está lista`, 'Se instala al cerrar el navegador.'], error: ['No se pudo actualizar', a.mensaje] }[a.fase];
   return el('div', { className: 'fila' }, el('div', { className: 'c' }, t, el('small', {}, x)), a.fase === 'lista' ? el('button', { className: 'pri', onclick: () => pedir('instalarActualizacion') }, 'Reiniciar y actualizar') : ['al-dia', 'error'].includes(a.fase) ? el('button', { onclick: () => pedir('buscarActualizacion') }, 'Buscar ahora') : null);
 }
 const P = {
@@ -48,7 +48,7 @@ const P = {
   },
   async favoritos() {
     const { favoritos: f } = await pedir('datos');
-    pintar(titulo('Favoritos', f.length ? '' : 'Aún no hay favoritos. Guarda una página con la estrella de la barra o con Ctrl+D.'),
+    pintar(titulo('Favoritos', f.length ? '' : 'Aún no hay favoritos. Guarda una página con la estrella de la barra o con ' + (/Mac/.test(navigator.userAgent) ? 'Cmd' : 'Ctrl') + '+D.'),
       f.map((x) => el('div', { className: 'fila' }, el('div', { className: 'c una' }, el('a', { href: x.url }, x.titulo), el('small', {}, x.url)), el('button', { className: 'txt', onclick: async () => { await pedir('borrarFavorito', x.url); P.favoritos(); } }, 'Quitar'))));
   },
   async historial() {
@@ -114,7 +114,7 @@ const P = {
       return el('div', { className: 'fila' }, el('div', { className: 'c una' }, el('a', { href: x.origen }, x.origen.replace(/^https?:\/\//, '')), ver), b, el('button', { className: 'txt', onclick: async () => { await pedir('claveCopiar', x.id); msg.textContent = 'Copiada. Se borra del portapapeles en 45 segundos.'; } }, 'Copiar'), confirmar('Quitar', '¿Quitar?', 'Quitada', async () => { await pedir('claveQuitar', x.id); P.claves(); }));
     })); };
     const importar = async () => { try { const n = await pedir('importarClaves'); if (n === null) return; await P.claves(); document.querySelector('[role=status]').textContent = `${n} contraseñas importadas. Borra ahora el archivo CSV: las contiene sin cifrar.`; } catch (x) { msg.textContent = x.message; } };
-    pintar(titulo('Contraseñas', 'Se guardan cifradas en este equipo. Para rellenar, pulsa la llave en la barra de direcciones.'), d.cifrable ? null : el('p', { className: 'mal' }, 'Este equipo no tiene un llavero seguro, así que no se guardarán.'), interruptor('guardarClaves', d, 'Ofrecer guardar contraseñas', 'Nunca en pestañas privadas ni en sitios sin HTTPS.'), el('div', { className: 'acc' }, c.lista.length > 5 ? q : null, el('button', { onclick: importar }, 'Importar desde Chrome')), msg, lista, el('p', { className: 'suave' }, el('small', {}, 'Quien use tu sesión de Windows también puede verlas aquí. Bloquea el equipo cuando no estés.')));
+    pintar(titulo('Contraseñas', 'Se guardan cifradas en este equipo. Para rellenar, pulsa la llave en la barra de direcciones.'), d.cifrable ? null : el('p', { className: 'mal' }, 'Este equipo no tiene un llavero seguro, así que no se guardarán.'), interruptor('guardarClaves', d, 'Ofrecer guardar contraseñas', 'Nunca en pestañas privadas ni en sitios sin HTTPS.'), el('div', { className: 'acc' }, c.lista.length > 5 ? q : null, el('button', { onclick: importar }, 'Importar desde Chrome')), msg, lista, el('p', { className: 'suave' }, el('small', {}, 'Quien use tu sesión de este equipo también puede verlas aquí. Bloquea el equipo cuando no estés.')));
     pintarLista();
   },
   async ajustes() {

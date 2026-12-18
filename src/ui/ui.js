@@ -1,3 +1,4 @@
+document.documentElement.classList.add(new URLSearchParams(location.search).get('so'));
 const $ = (id) => document.getElementById(id), { orden } = fenix;
 let e = { pestanas: [] }, escribiendo = false, elementos = new Map();
 const icono = (b, n) => b.querySelector('use').setAttribute('href', '#' + n);
