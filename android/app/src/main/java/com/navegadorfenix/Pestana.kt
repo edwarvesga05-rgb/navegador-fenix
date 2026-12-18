@@ -51,7 +51,12 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   val visible: String get() = when { fallo.isNotEmpty() -> fallo; interna == "inicio" -> ""; interna != null -> "fenix://$interna/"; url == "about:blank" -> ""; else -> url }
   val cookies: CookieManager get() = if (privada) ProfileStore.getInstance().getOrCreateProfile(Privado.nombre).cookieManager else CookieManager.getInstance()
 
+  /** El idioma de las peticiones se fija al crear el WebView: se crea de nuevo conservando el historial. */
+  fun renacer() { val b = android.os.Bundle(); val v = creada ?: return; v.saveState(b); nav.reemplazar(this) { v.stopLoading(); v.destroy(); olvidar() }; permiso = false; web.restoreState(b) }
+  private fun olvidar() { creada = null; scripts.clear(); canalClaves = null; canalApi = null }
+
   private fun crear(): WebView {
+    nav.aplicarIdioma()
     val w = WebView(nav)
     if (privada) WebViewCompat.setProfile(w, Privado.nombre)
     w.setBackgroundColor(Color.WHITE)
@@ -173,7 +178,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
     override fun onReceivedHttpAuthRequest(v: WebView, h: HttpAuthHandler, host: String, r: String?) {
       nav.ponerAviso(this@Pestana, Aviso("$host pide usuario y contraseña.", "Entrar", "Cancelar", campos = true, si = { u, c -> h.proceed(u, c) }, cerrar = { h.cancel() }))
     }
-    override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { val u = visible; nav.reemplazar(this@Pestana) { creada?.destroy(); creada = null; scripts.clear(); canalClaves = null; canalApi = null }; if (u.startsWith("http")) error(u, "CRASH") else abrirInterna("inicio"); return true }
+    override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { val u = visible; nav.reemplazar(this@Pestana) { creada?.destroy(); olvidar() }; if (u.startsWith("http")) error(u, "CRASH") else abrirInterna("inicio"); return true }
   }
 
   inner class Marco : WebChromeClient() {

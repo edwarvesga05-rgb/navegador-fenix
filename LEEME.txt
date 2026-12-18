@@ -35,6 +35,13 @@ Desde ahí, cada 6 horas busca un motor Chromium nuevo, ejecuta las pruebas y, s
 pasan, publica la versión. Para publicar un cambio tuyo, sube el número "version"
 de package.json.
 
+ANDROID
+Está en la carpeta android y usa los mismos archivos de src (páginas, listas y
+Antideteck). El motor Chromium lo actualiza Google Play (Android System WebView).
+Compilar: sh scripts/compilar-vpn-android.sh y luego, en android, gradle assembleRelease
+con FENIX_ALMACEN y FENIX_CLAVE apuntando a tu archivo de firma. No subas ese
+archivo a GitHub y no lo pierdas: sin él no podrás publicar actualizaciones.
+
 DÓNDE ESTÁ CADA COSA
 src/main.js              ventana, pestañas, permisos y menús
 src/vpn.js, vpn-go/      VPN Fénix

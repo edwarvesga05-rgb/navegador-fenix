@@ -124,7 +124,7 @@ class Navegador : Activity() {
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) AlertDialog.Builder(this).setMessage("Tu Android System WebView es antiguo. Actualízalo en Play Store para que funcionen el Antideteck, las pestañas privadas y la VPN.").setPositiveButton("Entendido", null).show()
     Privado.alAbrir()
     Vpn.alCambiar = { e -> actual?.cambioVpn(e) }
-    Descargas.alCambiar = { d, fin -> actual?.let { n -> n.avisarPaginas("descargas"); if (fin && d.estado == "lista") n.avisar(Aviso("${d.nombre} se descargó.", "Abrir", "Cerrar", si = { _, _ -> n.abrirDescarga(d) })) else if (fin && d.estado == "fallida") n.decir("Falló la descarga de ${d.nombre}") } }
+    Descargas.alCambiar = { d, fin -> actual?.let { n -> n.avisarPaginas("descargas"); if (fin && d.estado == "lista") n.avisar(Aviso("${d.nombre} se descargó.", "Abrir", "Cerrar", si = { _, _ -> n.abrirDescarga(d) }), 9000) else if (fin && d.estado == "fallida") n.decir("Falló la descarga de ${d.nombre}") } }
     Actualizador.alCambiar = { actual?.let { n -> n.avisarPaginas("ajustes"); if (Actualizador.fase == "lista") n.avisar(Aviso("La versión ${Actualizador.version} está lista.", "Instalar", "Después", si = { _, _ -> Actualizador.instalar() })) } }
     Vpn.alAbrir()
     val previas = if (Datos.aj("restaurar")) Datos.json.getJSONArray("sesion").textos() else emptyList()
@@ -253,7 +253,7 @@ class Navegador : Activity() {
   // ---------- Avisos ----------
   val avisoActual get() = activa?.aviso ?: avisoGlobal
   fun ponerAviso(p: Pestana, a: Aviso) { p.aviso?.cerrar?.invoke(); p.aviso = a; pintarPronto() }
-  fun avisar(a: Aviso) { avisoGlobal = a; pintarPronto() }
+  fun avisar(a: Aviso, ms: Long = 0) { avisoGlobal = a; pintarPronto(); if (ms > 0) principal.postDelayed({ if (avisoGlobal === a) { avisoGlobal = null; pintarPronto() } }, ms) }
   fun responder(a: Aviso, si: Boolean, u: String = "", c: String = "", nunca: Boolean = false) { if (avisoGlobal === a) avisoGlobal = null; pestanas.find { it.aviso === a }?.aviso = null; if (si) a.si(u, c) else if (nunca) a.nunca() else a.cerrar?.invoke(); pintar() }
   private fun pintarAviso() {
     val a = avisoActual; if (a === avisoPintado) return; avisoPintado = a; zonaAviso.removeAllViews(); zonaAviso.visibility = if (a == null) View.GONE else View.VISIBLE; if (a == null) return
@@ -283,18 +283,20 @@ class Navegador : Activity() {
   private var zonaAplicada = ""; private var protegida = false
   private fun cambioVpn(e: Vpn.Estado) {
     val z = if (e.fase == "conectada" && Datos.aj("hora") && Datos.aj("antidetect")) e.idioma else ""
-    if (z != zonaAplicada || protegida != Vpn.activa || e.fase == "conectada") { val recarga = protegida != Vpn.activa || e.fase == "conectada"; protegida = Vpn.activa; reproteger(false); if (recarga && e.fase == "conectada") pestanas.forEach { if (it.viva && it.interna == null && it.url.startsWith("http")) it.recargar() } }
+    if (z != zonaAplicada || protegida != Vpn.activa || e.fase == "conectada") { protegida = Vpn.activa; if (!reproteger(false) && e.fase == "conectada") pestanas.forEach { if (it.viva && it.interna == null && it.url.startsWith("http")) it.recargar() } }
     pintarPronto(); avisarPaginas("vpn")
   }
   /** Renueva los scripts de todas las pestañas y el idioma con que se piden las páginas. */
-  fun reproteger(recargar: Boolean) {
+  fun aplicarIdioma() { val i = zonaAplicada; LocaleList.setDefault(if (i.isEmpty()) localeReal!! else LocaleList(*listOf(i, i.substringBefore('-'), "en").distinct().map { Locale.forLanguageTag(it) }.toTypedArray())) }
+  fun reproteger(recargar: Boolean): Boolean {
     val v = Vpn.estado; val idioma = if (v.fase == "conectada" && Datos.aj("hora") && Datos.aj("antidetect")) v.idioma else ""
     if (idioma != zonaAplicada) {
-      zonaAplicada = idioma
-      val l = if (idioma.isEmpty()) localeReal!! else LocaleList(Locale.forLanguageTag(idioma), Locale.forLanguageTag(idioma.substringBefore('-')), Locale.ENGLISH)
-      LocaleList.setDefault(l); pestanas.forEach { if (it.viva) it.web.dispatchConfigurationChanged(resources.configuration) }
+      zonaAplicada = idioma; aplicarIdioma()
+      pestanas.forEach { if (it.viva) { if (it.interna == null && it.url.startsWith("http")) it.renacer() else it.proteger() } }
+      return true
     }
     pestanas.forEach { if (it.viva) { it.proteger(); if (recargar && it.interna == null && it.url.startsWith("http")) it.recargar() } }
+    return false
   }
   fun borrarWeb() {
     Privado.limpiar(CookieManager.getInstance(), WebStorage.getInstance()); pestanas.firstOrNull { it.viva && !it.privada }?.web?.clearCache(true)

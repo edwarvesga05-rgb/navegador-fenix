@@ -38,7 +38,7 @@ class PruebaCompleta {
   private fun captura(n: String) { Thread.sleep(900); ins.waitForIdleSync(); val b = ins.uiAutomation.takeScreenshot() ?: return; val s = Bitmap.createScaledBitmap(b.copy(Bitmap.Config.ARGB_8888, false), 540, 540 * b.height / b.width, true); File(ctx.getExternalFilesDir(null), "$n.jpg").outputStream().use { s.compress(Bitmap.CompressFormat.JPEG, 70, it) } }
 
   private val html = { ruta: String -> """<!doctype html><meta name=viewport content="width=device-width"><title>Página $ruta</title><body style="font:16px sans-serif"><h1>gato gato</h1><p><a id=n target=_blank href=/nueva style="display:block;padding:20px;background:#eee">nueva</a><p><a id=l href="/limpio?utm_source=x&id=7" style="display:block;padding:20px;background:#ddd">enlace</a>
-    <form action=/entro method=get><input name=u type=text><input name=p type=password><button id=b type=submit style="padding:20px">Entrar</button></form><img src="http://doubleclick.net/x.gif"><script>window.temprano=navigator.hardwareConcurrency;window.rtc=typeof RTCPeerConnection;window.puente=typeof fenixApi+typeof fenixClave+typeof fenix;onmessage=e=>window.marco=e.data;T=[new Date(2026,0,1,12).getTimezoneOffset(),Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.language]</script><iframe src="http://localhost:$P/marco"></iframe>""" }
+    <form action=/entro method=post><input name=u type=text><input name=p type=password><button id=b type=submit style="padding:20px">Entrar</button></form><img src="http://doubleclick.net/x.gif"><script>window.temprano=navigator.hardwareConcurrency;window.rtc=typeof RTCPeerConnection;window.puente=typeof fenixApi+typeof fenixClave+typeof fenix;onmessage=e=>window.marco=e.data;T=[new Date(2026,0,1,12).getTimezoneOffset(),Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.language]</script><iframe src="http://localhost:$P/marco"></iframe>""" }
   private fun atender(s: Socket, proxy: Boolean) { s.use { try {
     val e = s.getInputStream().bufferedReader(Charsets.ISO_8859_1); var pais = ""
     while (true) {
@@ -49,7 +49,7 @@ class PruebaCompleta {
         val a = String(Base64.decode(cab["proxy-authorization"].orEmpty().removePrefix("Basic "), Base64.DEFAULT)); vistos += "$a $ruta0"; val z = Regex("ana__cr\\.(\\w\\w):buena").matchEntire(a)
         if (z == null) { enviar("407 No", "text/plain", ByteArray(0)); return }; pais = z.groupValues[1]; o.write("HTTP/1.1 200 OK\r\n\r\n".toByteArray()); o.flush(); if (ruta0.endsWith(":443")) return; continue
       }
-      val h = cab["host"].orEmpty(); pedidos += "$h$ruta0" to cab; val ruta = ruta0.substringBefore('?')
+      repeat(cab["content-length"]?.toIntOrNull() ?: 0) { e.read() }; val h = cab["host"].orEmpty(); pedidos += "$h$ruta0" to cab; val ruta = ruta0.substringBefore('?')
       when {
         ruta == "/trace" -> enviar("200 OK", "text/plain", (if (proxy) "ip=9.9.9.${pais[0].code}\nloc=${pais.uppercase()}\n" else "ip=200.1.2.3\nloc=CO\n").toByteArray())
         ruta == "/zona" -> enviar("200 OK", "application/json", """{"success":true,"country_code":"${pais.uppercase()}","timezone":{"id":"${if (pais == "jp") "Asia/Tokyo" else "America/Bogota"}"}}""".toByteArray())
@@ -106,7 +106,7 @@ class PruebaCompleta {
     Datos.guardarServidor(Vpn.validar(cta.put("clave", "buena").put("usuario", "ana")), id); ver("conecta por país", vpnHasta("conectada") && Vpn.estado.pais == "JP", Vpn.estado); Thread.sleep(1500)
     ver("navega por la VPN", ir("http://tienda.inventada/h") && vistos.any { "cr.jp:buena tienda.inventada:80" in it }, vistos); ver("hora e idioma del país", js("T") == "[-540,\"Asia/Tokyo\",\"ja-JP\"]", js("T")); ver("sin WebRTC con la VPN", js("rtc") == "\"undefined\"", js("rtc"))
     ver("cabecera de idioma", pedidos.last { it.first == "tienda.inventada/h" }.second["accept-language"]!!.startsWith("ja"), pedidos.last { it.first == "tienda.inventada/h" }.second["accept-language"])
-    if (Privado.disponible) { ui { nav.nueva(true) }; ver("privada también por la VPN", ir("http://secreta.inventada/p") && vistos.any { "secreta.inventada:80" in it }); ui { nav.cerrar(nav.activa!!) } }
+    ver("conserva el historial de la pestaña al conectar", ui { nav.activa!!.puedeAtras }); if (Privado.disponible) { ui { nav.nueva(true) }; ver("privada también por la VPN", ir("http://secreta.inventada/p") && vistos.any { "secreta.inventada:80" in it }); ui { nav.cerrar(nav.activa!!) } }
     val d = ui { Descargas.iniciar("http://bajar.inventada/archivo", "x", "attachment; filename=\"hola.txt\"", "text/plain", null, android.webkit.CookieManager.getInstance(), false) }; ver("descarga por la VPN", hasta { d.estado == "lista" } && vistos.any { "bajar.inventada:80" in it }, d.estado)
     ui { nav.abrirInterna("vpn") }; hasta { js("!!document.querySelector('.pais')") == "true" }; ver("página VPN muestra el país", hasta { "Conectada en Japón" in js("document.querySelector('.estado b')?.textContent") }, js("document.querySelector('.estado')?.textContent")); captura("4-vpn")
     js("(()=>{const s=document.querySelector('.pais select');s.value='co';s.dispatchEvent(new Event('change'))})()"); ver("cambia de país desde la página", hasta(40000) { Vpn.estado.fase == "conectada" && Vpn.estado.pais == "CO" }, Vpn.estado)
