@@ -38,6 +38,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   var titulo = ""; var icono: Bitmap? = null; var cargando = false; var progreso = 0
   @Volatile var url = pendiente ?: ""
   @Volatile var fallo = ""
+  private var anterior = "" // para ignorar errores tardíos de la página que se estaba dejando
   @Volatile private var permiso = false // solo el navegador puede abrir páginas internas
   val empresas = LinkedHashMap<String, Int>(); val bloqueados get() = synchronized(empresas) { empresas.values.sum() }
   var aviso: Aviso? = null
@@ -51,12 +52,9 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   val visible: String get() = when { fallo.isNotEmpty() -> fallo; interna == "inicio" -> ""; interna != null -> "fenix://$interna/"; url == "about:blank" -> ""; else -> url }
   val cookies: CookieManager get() = if (privada) ProfileStore.getInstance().getOrCreateProfile(Privado.nombre).cookieManager else CookieManager.getInstance()
 
-  /** El idioma de las peticiones se fija al crear el WebView: se crea de nuevo conservando el historial. */
-  fun renacer() { val b = android.os.Bundle(); val v = creada ?: return; v.saveState(b); nav.reemplazar(this) { v.stopLoading(); v.destroy(); olvidar() }; permiso = false; web.restoreState(b) }
   private fun olvidar() { creada = null; scripts.clear(); canalClaves = null; canalApi = null }
 
   private fun crear(): WebView {
-    nav.aplicarIdioma()
     val w = WebView(nav)
     if (privada) WebViewCompat.setProfile(w, Privado.nombre)
     w.setBackgroundColor(Color.WHITE)
@@ -110,7 +108,8 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
     val v = Vpn.estado
     if (Vpn.activa) scripts += WebViewCompat.addDocumentStartJavaScript(w, SIN_RTC_JS, todos)
     if (Datos.aj("antidetect")) {
-      val z = if (Datos.aj("hora") && v.fase == "conectada" && v.zona.isNotEmpty()) "${JSONObject.quote(v.zona)},${JSONObject.quote(v.idioma)}" else "undefined,undefined"
+      // Solo la hora: el idioma de las peticiones lo fija Android al abrir la app y mostrar otro se notaría.
+      val z = if (Datos.aj("hora") && v.fase == "conectada" && v.zona.isNotEmpty()) "${JSONObject.quote(v.zona)},undefined" else "undefined,undefined"
       // La semilla depende del sitio principal y de un secreto que cambia en cada sesión.
       val s = JSONObject.quote(Datos.secreto + if (privada) "p" + Privado.nombre else "n")
       scripts += WebViewCompat.addDocumentStartJavaScript(w, "(()=>{$fuera if(window!==top&&location.href==='about:blank')return;let h=location.hostname;try{const a=location.ancestorOrigins;if(a.length)h=new URL(a[a.length-1]).hostname}catch{}let x=0xdeadbeef,y=0x41c6ce57;for(const c of $s+h){const k=c.charCodeAt(0);x=Math.imul(x^k,2654435761);y=Math.imul(y^k,1597334677)}x=Math.imul(x^x>>>16,2246822507)^Math.imul(y^y>>>13,3266489909);$HUELLA_JS;huella(x|0,$z)})()", todos)
@@ -118,7 +117,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   }
 
   fun ir(u: String) {
-    permiso = paginaInterna(u) != null; fallo = ""; pendiente = null; url = u; cargando = true
+    anterior = url; permiso = paginaInterna(u) != null; fallo = ""; pendiente = null; url = u; cargando = true
     web.loadUrl(u)
   }
   fun abrirInterna(n: String, consulta: String = "") = ir("https://$n$INTERNO/$consulta")
@@ -166,14 +165,14 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
       if (r.isForMainFrame || r.hasGesture()) nav.abrirApp(this@Pestana, u); return true
     }
     override fun onPageStarted(v: WebView, u: String, i: Bitmap?) {
-      url = u; cargando = true; icono = null; titulo = ""; synchronized(empresas) { empresas.clear() }
+      anterior = ""; url = u; cargando = true; icono = null; titulo = ""; synchronized(empresas) { empresas.clear() }
       if (paginaInterna(u) != "error") fallo = ""
       if (paginaInterna(u) == null) permiso = false
       nav.pintarPronto()
     }
     override fun doUpdateVisitedHistory(v: WebView, u: String, recarga: Boolean) { url = u; if (!privada && interna == null && !recarga) Datos.anotar(u, "", false); nav.pintarPronto() }
     override fun onPageFinished(v: WebView, u: String) { cargando = false; permiso = false; v.title?.let { if (it.isNotEmpty() && !it.startsWith("http")) titulo = it }; nav.pintarPronto(); nav.guardarSesion() }
-    override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { if (r.isForMainFrame && e.description != "net::ERR_ABORTED" && paginaInterna(r.url.toString()) == null) v.post { error(r.url.toString(), e.description.toString()) } }
+    override fun onReceivedError(v: WebView, r: WebResourceRequest, e: WebResourceError) { val u = r.url.toString(); if (u == anterior && u != url) return; if (r.isForMainFrame && e.description != "net::ERR_ABORTED" && paginaInterna(r.url.toString()) == null) v.post { error(r.url.toString(), e.description.toString()) } }
     override fun onReceivedSslError(v: WebView, h: SslErrorHandler, e: SslError) { h.cancel(); if (e.url == url || e.url == v.url) v.post { error(e.url, "net::ERR_CERT_INVALID") } }
     override fun onReceivedHttpAuthRequest(v: WebView, h: HttpAuthHandler, host: String, r: String?) {
       nav.ponerAviso(this@Pestana, Aviso("$host pide usuario y contraseña.", "Entrar", "Cancelar", campos = true, si = { u, c -> h.proceed(u, c) }, cerrar = { h.cancel() }))

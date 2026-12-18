@@ -30,7 +30,6 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 @SuppressLint("SetTextI18n")
 class Navegador : Activity() {
@@ -119,7 +118,6 @@ class Navegador : Activity() {
   // ---------- Ciclo de vida ----------
   override fun onCreate(b: Bundle?) {
     super.onCreate(b); actual = this
-    localeReal = localeReal ?: LocaleList.getDefault()
     construir()
     if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) AlertDialog.Builder(this).setMessage("Tu Android System WebView es antiguo. Actualízalo en Play Store para que funcionen el Antideteck, las pestañas privadas y la VPN.").setPositiveButton("Entendido", null).show()
     Privado.alAbrir()
@@ -280,24 +278,14 @@ class Navegador : Activity() {
   fun avisarPaginas(q: String) = pestanas.forEach { if (it.viva) it.avisarPagina(q) }
 
   // ---------- VPN y protección ----------
-  private var zonaAplicada = ""; private var protegida = false
+  private var protegida = false
   private fun cambioVpn(e: Vpn.Estado) {
-    val z = if (e.fase == "conectada" && Datos.aj("hora") && Datos.aj("antidetect")) e.idioma else ""
-    if (z != zonaAplicada || protegida != Vpn.activa || e.fase == "conectada") { protegida = Vpn.activa; if (!reproteger(false) && e.fase == "conectada") pestanas.forEach { if (it.viva && it.interna == null && it.url.startsWith("http")) it.recargar() } }
+    val nuevaRed = e.fase == "conectada" // las webs abiertas se recargan por la red nueva
+    if (protegida != Vpn.activa || nuevaRed || e.fase == "apagada") { protegida = Vpn.activa; reproteger(nuevaRed) }
     pintarPronto(); avisarPaginas("vpn")
   }
-  /** Renueva los scripts de todas las pestañas y el idioma con que se piden las páginas. */
-  fun aplicarIdioma() { val i = zonaAplicada; LocaleList.setDefault(if (i.isEmpty()) localeReal!! else LocaleList(*listOf(i, i.substringBefore('-'), "en").distinct().map { Locale.forLanguageTag(it) }.toTypedArray())) }
-  fun reproteger(recargar: Boolean): Boolean {
-    val v = Vpn.estado; val idioma = if (v.fase == "conectada" && Datos.aj("hora") && Datos.aj("antidetect")) v.idioma else ""
-    if (idioma != zonaAplicada) {
-      zonaAplicada = idioma; aplicarIdioma()
-      pestanas.forEach { if (it.viva) { if (it.interna == null && it.url.startsWith("http")) it.renacer() else it.proteger() } }
-      return true
-    }
-    pestanas.forEach { if (it.viva) { it.proteger(); if (recargar && it.interna == null && it.url.startsWith("http")) it.recargar() } }
-    return false
-  }
+  /** Renueva los scripts de todas las pestañas y, si se pide, recarga las webs abiertas. */
+  fun reproteger(recargar: Boolean) = pestanas.forEach { if (it.viva) { it.proteger(); if (recargar && it.interna == null && it.url.startsWith("http")) it.recargar() } }
   fun borrarWeb() {
     Privado.limpiar(CookieManager.getInstance(), WebStorage.getInstance()); pestanas.firstOrNull { it.viva && !it.privada }?.web?.clearCache(true)
     pestanas.find { it.privada && it.viva }?.let { p -> Privado.limpiar(p.cookies, androidx.webkit.ProfileStore.getInstance().getOrCreateProfile(Privado.nombre).webStorage); p.web.clearCache(true) }
@@ -415,7 +403,6 @@ class Navegador : Activity() {
 
   companion object {
     @SuppressLint("StaticFieldLeak") var actual: Navegador? = null
-    private var localeReal: LocaleList? = null
     val BUSCADORES = linkedMapOf("duckduckgo" to ("DuckDuckGo" to "https://duckduckgo.com/?q="), "google" to ("Google" to "https://www.google.com/search?q="), "brave" to ("Brave Search" to "https://search.brave.com/search?q="), "bing" to ("Bing" to "https://www.bing.com/search?q="))
   }
 }
