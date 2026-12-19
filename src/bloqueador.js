@@ -12,10 +12,13 @@ function principal(h) {
   const p = h.split('.');
   return p.length <= 2 ? h : p.slice(SEGUNDO.has(p.slice(-2).join('.')) ? -3 : -2).join('.');
 }
+// Webs que salen incompletas sin el gestor de etiquetas de Google.
+const SIN_GTM = new Set(['tigo.com.co', 'computrabajo.com']);
 // Devuelve la empresa que rastrea, o null si la petición es legítima.
 function rastreador(url, sitio, aprendidos) {
   const h = host(url);
   if (!h || !sitio || principal(h) === principal(sitio)) return null;
+  if (h === 'www.googletagmanager.com' && SIN_GTM.has(principal(sitio))) return null;
   for (let d = h; d.includes('.'); d = d.slice(d.indexOf('.') + 1)) { if (Object.hasOwn(EMPRESAS, d)) return EMPRESAS[d]; if (LISTA.has(d)) return d; }
   const p = principal(h);
   return Object.hasOwn(aprendidos, p) ? 'Aprendido: ' + p : null;
