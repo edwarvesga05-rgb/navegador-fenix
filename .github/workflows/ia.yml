@@ -12,14 +12,14 @@ jobs:
     timeout-minutes: 55
     strategy:
       fail-fast: false
-      matrix: { parte: [0, 1, 2, 3, 4, 5, 6, 7] }
+      matrix: { parte: [0, 1, 2, 3] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm ci
       - run: python3 ia/sitios.py
-      - env: { PARTE: '${{ matrix.parte }}', PARTES: 8 }
+      - env: { PARTE: '${{ matrix.parte }}', PARTES: 4 }
         run: |
           xvfb-run -a -s "-screen 0 1400x900x24" npx electron --no-sandbox ia/recorrer.js 2>&1 | grep -E "^[0-9]+/|^sitios" | awk 'NR%10==0 || /^sitios/'
       - name: Datos
