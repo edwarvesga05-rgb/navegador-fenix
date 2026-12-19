@@ -139,7 +139,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
     override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
       val u = r.url.toString()
       if (r.url.host?.endsWith(INTERNO) == true) return servir(r)
-      if (!Licencia.valida) { if (r.isForMainFrame) enPrincipal { abrirInterna("licencia") }; return if (r.isForMainFrame) WebResourceResponse(null, null, 204, "Nada", emptyMap(), null) else vacia }
+      if (!Licencia.valida) { if (r.isForMainFrame) principal.postDelayed({ if (viva && !Licencia.valida && interna != "licencia") abrirInterna("licencia") }, 300); return if (r.isForMainFrame) WebResourceResponse(null, null, 204, "Nada", emptyMap(), null) else vacia }
       if (r.isForMainFrame) synchronized(empresas) { empresas.clear() } // aquí y no en onPageStarted, que puede llegar después de los primeros bloqueos
       if (r.isForMainFrame || !(u.startsWith("http:") || u.startsWith("https:"))) return null
       val sitio = Bloqueador.host(url)
