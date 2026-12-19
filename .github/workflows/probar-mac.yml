@@ -17,6 +17,9 @@ jobs:
         with: { go-version: '1.24', cache-dependency-path: vpn-go/go.sum }
       - run: uname -m && sw_vers && npm ci
       - run: sh scripts/compilar-vpn.sh
+      - name: Servidor de prueba
+        run: |
+          (cd vpn-go && go build -o ../test/servidor-wg ./prueba)
       - name: Crear la app y abrirla
         timeout-minutes: 8
         run: |
