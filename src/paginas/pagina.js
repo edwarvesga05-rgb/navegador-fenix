@@ -4,10 +4,10 @@ document.body.className = pag;
 function el(t, a = {}, ...h) {
   const n = document.createElement(t);
   for (const [k, v] of Object.entries(a)) k.startsWith('on') ? n.addEventListener(k.slice(2), v) : k in n && k !== 'list' ? (n[k] = v) : n.setAttribute(k, v);
-  n.append(...h.flat().filter((x) => x != null && x !== false)); return n;
+  n.append(...h.flat(9).filter((x) => x != null && x !== false)); return n;
 }
 async function pedir(a, d) { const r = await fenix.pedir(a, d); if (r.error) throw new Error(r.error); return r.ok; }
-const pintar = (...n) => m.replaceChildren(...n.flat().filter(Boolean));
+const pintar = (...n) => m.replaceChildren(...n.flat(9).filter(Boolean));
 const titulo = (t, s) => { document.title = t; return [el('h1', {}, t), s && el('p', { className: 'suave' }, s)]; };
 const interruptor = (clave, d, nombre, ayuda, luego) => { const c = el('input', { type: 'checkbox', id: clave, checked: d.ajustes[clave], onchange: async () => { await pedir('ajuste', { clave, valor: c.checked }); luego?.(); } }); return el('div', { className: 'fila' }, el('div', { className: 'c' }, el('label', { htmlFor: clave }, nombre), el('small', {}, ayuda)), c); };
 // Botón que pide una segunda pulsación antes de borrar.
