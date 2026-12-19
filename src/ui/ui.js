@@ -23,7 +23,7 @@ fenix.alEstado((s) => {
   icono($('b-recargar'), s.cargando ? 'x' : 'recargar'); $('b-recargar').title = s.cargando ? 'Detener' : 'Recargar';
   $('b-marcar').classList.toggle('si', s.favorita); $('b-marcar').hidden = !s.marcable; $('b-marcar').style.display = s.marcable ? '' : 'none';
   $('b-marcar').title = s.favorita ? 'Quitar de favoritos' : 'Guardar en favoritos';
-  $('bloqueados').textContent = s.bloqueados ? `${s.bloqueados} ${s.bloqueados === 1 ? "bloqueado" : "bloqueados"}` : '';
+  $('bloqueados').textContent = s.permitido ? 'Sin bloqueo aquí' : s.bloqueados ? `${s.bloqueados} ${s.bloqueados === 1 ? "bloqueado" : "bloqueados"}` : '';
   const a = s.aviso; $('aviso').hidden = !a;
   if (a && a.id !== Number($('aviso').dataset.id)) {
     $('aviso').dataset.id = a.id; $('av-texto').textContent = $('av-texto').title = a.texto; $('av-si').textContent = a.botonSi; $('av-no').textContent = a.botonNo; $('av-nunca').textContent = a.botonNunca || ''; $('av-nunca').hidden = !a.botonNunca;

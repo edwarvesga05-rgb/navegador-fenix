@@ -46,3 +46,6 @@ src/actualizar.js        actualizaciones
 .github/workflows/       publicación automática
 src/ui/                  barra y pestañas
 src/paginas/             inicio, historial, VPN, ajustes...
+
+CRÉDITOS
+Parte de la lista de bloqueo (src/datos/lista.txt) viene de EasyList y EasyPrivacy, de The EasyList authors (https://easylist.to/), con licencia CC BY-SA 3.0. La lista modificada conserva esa licencia.

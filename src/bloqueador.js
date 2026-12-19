@@ -1,5 +1,7 @@
 // Bloqueo de rastreadores, limpieza de enlaces y aprendizaje (de tu Antideteck 2.0).
 // La lista está en datos/empresas.json: "dominio": "empresa". Agrega ahí los que quieras.
+// datos/lista.txt amplía la lista con EasyList y EasyPrivacy (ver su encabezado).
+const LISTA = new Set(require('fs').readFileSync(require('path').join(__dirname, 'datos', 'lista.txt'), 'utf8').split('\n').filter((l) => l && l[0] !== '#'));
 const EMPRESAS = require('./datos/empresas.json'), D = require('./datos/antideteck.json');
 const SEGUNDO = new Set(D.segundoNivel), PERMITIDOS = new Set(D.permitidos), PARAMETROS = new Set(D.parametros);
 
@@ -10,11 +12,14 @@ function principal(h) {
   const p = h.split('.');
   return p.length <= 2 ? h : p.slice(SEGUNDO.has(p.slice(-2).join('.')) ? -3 : -2).join('.');
 }
+// Webs que salen incompletas sin el gestor de etiquetas de Google.
+const SIN_GTM = new Set(['computrabajo.com']);
 // Devuelve la empresa que rastrea, o null si la petición es legítima.
 function rastreador(url, sitio, aprendidos) {
   const h = host(url);
   if (!h || !sitio || principal(h) === principal(sitio)) return null;
-  for (let d = h; d.includes('.'); d = d.slice(d.indexOf('.') + 1)) if (Object.hasOwn(EMPRESAS, d)) return EMPRESAS[d];
+  if (h === 'www.googletagmanager.com' && SIN_GTM.has(principal(sitio))) return null;
+  for (let d = h; d.includes('.'); d = d.slice(d.indexOf('.') + 1)) { if (Object.hasOwn(EMPRESAS, d)) return EMPRESAS[d]; if (LISTA.has(d)) return d; }
   const p = principal(h);
   return Object.hasOwn(aprendidos, p) ? 'Aprendido: ' + p : null;
 }
@@ -40,4 +45,4 @@ function aprender(url, sitio, datos) {
   else { const k = Object.keys(datos.observados); if (k.length > 3000) delete datos.observados[k[0]]; }
   return true;
 }
-module.exports = { rastreador, limpiar, aprender, principal, idiomaDe: (pais) => D.idiomas[pais] || 'en-US', totalDominios: Object.keys(EMPRESAS).length };
+module.exports = { rastreador, limpiar, aprender, principal, idiomaDe: (pais) => D.idiomas[pais] || 'en-US', totalDominios: Object.keys(EMPRESAS).length + LISTA.size };
