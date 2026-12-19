@@ -1,7 +1,7 @@
 // Bloqueo de rastreadores, limpieza de enlaces y aprendizaje (de tu Antideteck 2.0).
 // La lista está en datos/empresas.json: "dominio": "empresa". Agrega ahí los que quieras.
 // datos/lista.txt amplía la lista con EasyList y EasyPrivacy (ver su encabezado).
-const LISTA = new Set(require('fs').readFileSync(require('path').join(__dirname, 'datos', 'lista.txt'), 'utf8').split('\n').filter((l) => l && l[0] !== '#'));
+const LISTA = new Set(require('fs').readFileSync(require('path').join(__dirname, 'datos', 'lista.txt'), 'utf8').split(/\r?\n/).filter((l) => l && l[0] !== '#'));
 const EMPRESAS = require('./datos/empresas.json'), D = require('./datos/antideteck.json');
 const SEGUNDO = new Set(D.segundoNivel), PERMITIDOS = new Set(D.permitidos), PARAMETROS = new Set(D.parametros);
 

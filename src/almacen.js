@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const { app, safeStorage } = require('electron');
 
 const BASE = {
-  ajustes: { buscador: 'duckduckgo', bloqueador: true, antidetect: true, killSwitch: true, vpnAlIniciar: false, hora: true, aprender: true, limpiar: true, cookiesTerceros: true, guardarClaves: true, restaurar: false, animar: true, ia: true },
+  ajustes: { buscador: 'duckduckgo', bloqueador: true, antidetect: true, killSwitch: true, vpnAlIniciar: false, hora: true, aprender: true, limpiar: true, cookiesTerceros: true, guardarClaves: true, restaurar: false, animar: true, ia: true, iaPrivada: false },
   favoritos: [], historial: [], vpn: null, aprendidos: {}, observados: {}, noAprender: [], sitiosPermitidos: [], ia: {}, claves: null, noGuardar: [], sesion: [], restaurarUnaVez: false, licencia: null, relojLicencia: 0, idEquipo: '',
 };
 let datos = structuredClone(BASE), reloj;

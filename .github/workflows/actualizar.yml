@@ -81,6 +81,9 @@ jobs:
       - name: Crear el instalador
         shell: bash
         run: npx electron-builder --win --publish never -c.publish.provider=github -c.publish.owner="$GITHUB_REPOSITORY_OWNER" -c.publish.repo="${GITHUB_REPOSITORY#*/}"
+      - name: Comprobar lo que va dentro del instalador
+        shell: bash
+        run: node scripts/comprobar-instalador.mjs dist/win-unpacked/resources/app.asar
       - name: Publicar
         shell: bash
         env:
