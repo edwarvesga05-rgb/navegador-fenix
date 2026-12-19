@@ -1,0 +1,6 @@
+# Que Windows no cambie los finales de línea: la lista de bloqueo dejaría de coincidir.
+* text=auto eol=lf
+*.bin binary
+*.webp binary
+*.png binary
+*.ico binary

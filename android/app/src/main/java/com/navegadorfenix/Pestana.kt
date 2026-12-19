@@ -146,7 +146,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
       if (r.isForMainFrame || !(u.startsWith("http:") || u.startsWith("https:"))) return null
       val sitio = Bloqueador.host(url); val libre = Datos.aj("bloqueador") && Bloqueador.permitido(sitio, privada)
       if (Datos.aj("bloqueador") && !libre) Bloqueador.rastreador(u, sitio)?.let { e -> synchronized(empresas) { empresas[e] = (empresas[e] ?: 0) + 1 }; nav.bloqueadosSesion++; enPrincipal { nav.pintarPronto() }; return vacia }
-      if (Datos.aj("bloqueador") && !libre && Datos.aj("ia")) try { val h = Bloqueador.host(u); if (IA.rastrea(u, h, sitio, r)) { ia.add(h); if (!privada) Bloqueador.anotarIA(h) } } catch (e: Exception) {}
+      if (Datos.aj("bloqueador") && !libre && Datos.aj("ia")) try { val h = Bloqueador.host(u); if (IA.rastrea(u, h, sitio, r)) { ia.add(h); if (!privada || Datos.aj("iaPrivada")) Bloqueador.anotarIA(h) } } catch (e: Exception) {}
       if (Datos.aj("aprender") && !privada) Bloqueador.aprender(u, sitio)
       return null
     }

@@ -24,7 +24,7 @@ android {
   compileSdk = 36
   defaultConfig {
     applicationId = "com.navegadorfenix"; minSdk = 26; targetSdk = 36
-    versionCode = 4; versionName = "0.5.1"
+    versionCode = 5; versionName = "0.5.2"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
   signingConfigs {

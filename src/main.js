@@ -42,13 +42,13 @@ function bloquearSitio(d) {
   for (const p of pestanas) if (/^https?:/.test(p.wc.getURL()) && antid.principal(sitio(p.wc.getURL())) === d) p.wc.reload();
   avisar();
 }
-// La IA está a prueba: anota qué servidores bloquearía, sin bloquear nada y sin guardar en qué web los vio.
+// La IA está a prueba: anota qué servidores bloquearía, sin bloquear nada y sin guardar en qué web los vio. De las privadas solo si el usuario lo enciende.
 function opinarIA(d, s, p, esPrivada) {
   const host = sitio(d.url); if (!s || !host || interna(d.url)) return;
   let f = false; try { f = !!d.frame?.parent; } catch {}
   if (!ia.rastrea({ url: d.url, host, dominio: antid.principal(host), dominioSitio: antid.principal(s), tipo: d.resourceType, metodo: d.method, enMarco: f, subida: 0 })) return;
   if (p) p.ia[host] = (p.ia[host] || 0) + 1;
-  if (esPrivada) return;
+  if (esPrivada && !aj().iaPrivada) return;
   const l = almacen.datos.ia; if (!Object.hasOwn(l, host) && Object.keys(l).length >= 500) return;
   l[host] = (Object.hasOwn(l, host) ? l[host] : 0) + 1; almacen.guardar();
 }
@@ -385,7 +385,7 @@ const ACC = {
   borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) { almacen.datos.observados = {}; almacen.datos.ia = {}; } almacen.guardar(); },
   borrarFavorito: (url) => { almacen.datos.favoritos = almacen.datos.favoritos.filter((f) => f.url !== url); almacen.guardar(); avisar(); },
   ajuste: async ({ clave, valor }) => {
-    if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar', 'animar', 'ia'].includes(clave) || typeof valor !== 'boolean') return;
+    if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar', 'animar', 'ia', 'iaPrivada'].includes(clave) || typeof valor !== 'boolean') return;
     aj()[clave] = valor; almacen.guardar();
     for (const p of pestanas) p.wc.setWebRTCIPHandlingPolicy(politicaRTC());
     if (clave === 'killSwitch' && !valor && vpn.estado.fase === 'error') await vpn.desconectar();

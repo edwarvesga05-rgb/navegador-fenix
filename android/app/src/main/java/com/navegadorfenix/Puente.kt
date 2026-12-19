@@ -76,5 +76,5 @@ class Puente(private val nav: Navegador) {
       .put("permitidos", JSONArray(Datos.json.getJSONArray("sitiosPermitidos").textos())).put("ia", JSONArray(Bloqueador.anotadosIA().map { JSONArray(listOf(it.first, it.second)) }))
       .put("cifrable", true).put("actualizacion", Actualizador.json()).put("version", BuildConfig.VERSION_NAME).put("chromium", nav.chromium).put("electron", "")
   }
-  companion object { val INTERRUPTORES = setOf("bloqueador", "antidetect", "killSwitch", "vpnAlIniciar", "hora", "aprender", "limpiar", "cookiesTerceros", "guardarClaves", "restaurar", "animar", "ia") }
+  companion object { val INTERRUPTORES = setOf("bloqueador", "antidetect", "killSwitch", "vpnAlIniciar", "hora", "aprender", "limpiar", "cookiesTerceros", "guardarClaves", "restaurar", "animar", "ia", "iaPrivada") }
 }
