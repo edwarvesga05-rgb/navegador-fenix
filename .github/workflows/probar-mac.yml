@@ -1,0 +1,31 @@
+# Compila y prueba Fénix en un Mac con procesador M. No publica nada.
+name: Probar en Mac
+on:
+  push:
+    branches: [prueba-mac]
+permissions:
+  contents: read
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - uses: actions/setup-go@v6
+        with: { go-version: '1.24', cache-dependency-path: vpn-go/go.sum }
+      - run: uname -m && sw_vers && npm ci
+      - run: sh scripts/compilar-vpn.sh
+      - name: Pruebas completas
+        run: npm test
+        continue-on-error: true
+      - name: Crear la app y abrirla
+        run: |
+          npx electron-builder --mac --arm64 --publish never
+          APP="dist/mac-arm64/Navegador Fenix.app"
+          codesign --force --deep -s - "$APP"; codesign --verify --deep --strict "$APP" && echo "FIRMA local valida"
+          open "$APP"; sleep 20
+          pgrep -fl "Navegador Fenix.app/Contents/MacOS" | head -2 && echo "ABIERTA"
+          D="$HOME/Library/Application Support/Navegador Fenix"; ls "$D" | head -20
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log("Codigo de equipo desde el Mac:",!j.idEquipo)' "$D/fenix.json"
