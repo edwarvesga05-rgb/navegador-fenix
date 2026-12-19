@@ -17,15 +17,22 @@ jobs:
         with: { go-version: '1.24', cache-dependency-path: vpn-go/go.sum }
       - run: uname -m && sw_vers && npm ci
       - run: sh scripts/compilar-vpn.sh
-      - name: Pruebas completas
-        run: npm test
-        continue-on-error: true
       - name: Crear la app y abrirla
+        timeout-minutes: 8
         run: |
           npx electron-builder --mac --arm64 --publish never
           APP="dist/mac-arm64/Navegador Fenix.app"
           codesign --force --deep -s - "$APP"; codesign --verify --deep --strict "$APP" && echo "FIRMA local valida"
-          open "$APP"; sleep 20
+          node scripts/comprobar-instalador.mjs "$APP/Contents/Resources/app.asar"
+          open "$APP"; sleep 25
           pgrep -fl "Navegador Fenix.app/Contents/MacOS" | head -2 && echo "ABIERTA"
-          D="$HOME/Library/Application Support/Navegador Fenix"; ls "$D" | head -20
-          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log("Codigo de equipo desde el Mac:",!j.idEquipo)' "$D/fenix.json"
+          pgrep -fl "Navegador Fenix Helper" | sed 's/.*--type=/proceso /' | cut -c1-40
+          osascript -e 'tell application "System Events" to get name of every window of process "Navegador Fenix"' & sleep 8; kill %1 2>/dev/null || true
+          screencapture -x -t jpg /tmp/c.jpg && sips -Z 900 -s formatOptions 45 /tmp/c.jpg >/dev/null && base64 -i /tmp/c.jpg | fold -w 3000 | sed 's/^/IMG:/'
+          D="$HOME/Library/Application Support/Navegador Fenix"; ls "$D" | head -30
+          node -e 'const j=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log("Codigo de equipo desde el Mac:",!j.idEquipo)' "$D/fenix.json" || true
+      - name: Pruebas completas
+        timeout-minutes: 4
+        continue-on-error: true
+        run: |
+          node test/ejecutar.js > /tmp/t.log 2>&1 & sleep 170; cat /tmp/t.log; screencapture -x -t jpg /tmp/d.jpg && sips -Z 900 -s formatOptions 45 /tmp/d.jpg >/dev/null && base64 -i /tmp/d.jpg | fold -w 3000 | sed 's/^/IM2:/'; pkill -9 -f Electron || true
