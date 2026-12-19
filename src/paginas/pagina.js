@@ -41,7 +41,7 @@ const P = {
     const d = await pedir('datos'), q = el('input', { placeholder: 'Busca en la web', 'aria-label': 'Busca en la web', autocomplete: 'off' });
     document.title = 'Nueva pestaña';
     const ave = el('img', { className: 'ave', src: '/logo.webp', alt: '' }), marco = el('div', { className: 'marco' }, ave);
-    pintar(marco, el('h1', {}, 'Navegador Fénix'), el('p', { className: 'lema' }, 'Soluciones Fenix · Con Antideteck y VPN'),
+    pintar(marco, el('h1', {}, 'Navegador Fénix'), el('p', { className: 'lema' }, 'Soluciones Fenix · Con Antideteck, VPN e IA'),
       el('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) pedir('buscar', q.value); } }, q, el('button', { className: 'pri' }, 'Buscar')),
       d.favoritos.length ? el('div', { className: 'sitios' }, d.favoritos.slice(0, 10).map((f) => el('a', { href: f.url, title: f.url }, f.titulo))) : null,
       el('p', { className: 'pie' }, { conectada: `VPN conectada${d.vpn.pais ? ' en ' + d.vpn.pais : ''}`, conectando: 'VPN conectando…', error: 'VPN caída: navegación bloqueada' }[d.vpn.fase] || 'VPN apagada', ' · ', d.ajustes.antidetect ? 'Antideteck activado' : 'Antideteck desactivado', ' · ', `${d.bloqueados} rastreadores bloqueados en esta sesión`));
