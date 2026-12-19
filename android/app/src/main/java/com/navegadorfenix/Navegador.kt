@@ -222,7 +222,7 @@ class Navegador : Activity() {
     if (!escribiendo && url.text.toString() != u) { url.setText(u); url.setSelection(0) }
     url.imeOptions = EditorInfo.IME_ACTION_GO or if (a.privada) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
     fun ver(v: View, si: Boolean) { v.visibility = if (si) View.VISIBLE else View.GONE }
-    ver(seguro, u.startsWith("http:") && !escribiendo); val n = a.bloqueados; ver(bloqueados, n > 0 && !escribiendo); bloqueados.text = if (n == 1) "1 bloqueado" else "$n bloqueados"
+    ver(seguro, u.startsWith("http:") && !escribiendo); val n = a.bloqueados; val libre = web && a.permitida; ver(bloqueados, (n > 0 || libre) && !escribiendo); bloqueados.text = if (libre) "Sin bloqueo" else if (n == 1) "1 bloqueado" else "$n bloqueados"
     ver(bClave, web && !escribiendo && Datos.clavesDe(u).isNotEmpty()); ver(bMarcar, web && !escribiendo)
     val fav = Datos.json.getJSONArray("favoritos").objetos().any { it.optString("url") == u }; bMarcar.imageTintList = ColorStateList.valueOf(if (fav) 0xFFD08A00.toInt() else TINTA); bMarcar.contentDescription = if (fav) "Quitar de favoritos" else "Guardar en favoritos"
     bRecargar.setImageResource(if (a.cargando) R.drawable.ic_x else R.drawable.ic_recargar); bRecargar.contentDescription = if (a.cargando) "Detener" else "Recargar"
@@ -275,8 +275,15 @@ class Navegador : Activity() {
   }
   private fun quienRastrea() {
     val p = activa ?: return; val l = synchronized(p.empresas) { p.empresas.toList() }.sortedByDescending { it.second }
-    AlertDialog.Builder(this).setTitle("Intentaron rastrearte aquí").setItems(l.take(30).map { "${it.first} (${it.second})" }.toTypedArray(), null).setPositiveButton("Abrir Antideteck") { _, _ -> abrirInterna("antideteck") }.setNegativeButton("Cerrar", null).show()
+    val si = p.permitida
+    AlertDialog.Builder(this).setTitle(if (si) "El bloqueo está apagado en este sitio" else "Intentaron rastrearte aquí").setNeutralButton(if (si) "Volver a bloquear" else "Permitir en este sitio") { _, _ -> permitirSitio(p, !si) }.setItems(l.take(30).map { "${it.first} (${it.second})" }.toTypedArray(), null).setPositiveButton("Abrir Antideteck") { _, _ -> abrirInterna("antideteck") }.setNegativeButton("Cerrar", null).show()
   }
+  fun permitirSitio(p: Pestana, si: Boolean) {
+    if (p.interna != null || !p.url.startsWith("http")) return; val h = Bloqueador.host(p.url)
+    if (!si) return bloquearSitio(Bloqueador.dominio(h))
+    Bloqueador.permitir(h, p.privada); if (p.viva) p.recargar(); pintarPronto()
+  }
+  fun bloquearSitio(d: String) { Bloqueador.bloquear(d); pestanas.filter { it.viva && it.interna == null && Bloqueador.dominio(Bloqueador.host(it.url)) == d }.forEach { it.recargar() }; pintarPronto() }
   fun avisarPaginas(q: String) = pestanas.forEach { if (it.viva) it.avisarPagina(q) }
 
   // ---------- Licencia ----------
@@ -341,7 +348,7 @@ class Navegador : Activity() {
     val ms = object : Handler(Looper.getMainLooper()) { override fun handleMessage(x: Message) { abrir(x.data.getString("url"), x.data.getString("src") ?: h.extra) } }
     m.recycle(); if (enlace) p.web.requestFocusNodeHref(ms.obtainMessage()) else abrir(null, h.extra); return true
   }
-  private fun copiar(t: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", t))
+  fun copiar(t: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("", t))
   fun copiarSecreto(t: String) {
     val cm = getSystemService(ClipboardManager::class.java)
     cm.setPrimaryClip(ClipData.newPlainText("", t).apply { description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) } })

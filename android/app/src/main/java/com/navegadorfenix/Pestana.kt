@@ -23,7 +23,7 @@ object Privado {
   fun alAbrir() { if (disponible) ProfileStore.getInstance().let { s -> s.allProfileNames.filter { it.startsWith("privado-") }.forEach { try { s.deleteProfile(it) } catch (e: Exception) {} } } }
   fun terminar() {
     val p = ProfileStore.getInstance().getProfile(nombre) ?: return
-    nombre = nuevo(); limpiar(p.cookieManager, p.webStorage)
+    nombre = nuevo(); Bloqueador.permitidosPrivados.clear(); limpiar(p.cookieManager, p.webStorage)
   }
   fun limpiar(c: CookieManager, w: WebStorage) {
     c.removeAllCookies(null); w.deleteAllData()
@@ -41,6 +41,8 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   private var anterior = "" // para ignorar errores tardíos de la página que se estaba dejando
   @Volatile private var permiso = false // solo el navegador puede abrir páginas internas
   val empresas = LinkedHashMap<String, Int>(); val bloqueados get() = synchronized(empresas) { empresas.values.sum() }
+  val ia: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet())
+  val permitida get() = interna == null && Datos.aj("bloqueador") && Bloqueador.permitido(Bloqueador.host(url), privada)
   var aviso: Aviso? = null
   var escritorio = false
   private var canalClaves: JavaScriptReplyProxy? = null; var canalApi: JavaScriptReplyProxy? = null
@@ -140,10 +142,11 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
       val u = r.url.toString()
       if (r.url.host?.endsWith(INTERNO) == true) return servir(r)
       if (!Licencia.valida) { if (r.isForMainFrame) principal.postDelayed({ if (viva && !Licencia.valida && interna != "licencia") abrirInterna("licencia") }, 300); return if (r.isForMainFrame) WebResourceResponse(null, null, 204, "Nada", emptyMap(), null) else vacia }
-      if (r.isForMainFrame) synchronized(empresas) { empresas.clear() } // aquí y no en onPageStarted, que puede llegar después de los primeros bloqueos
+      if (r.isForMainFrame) { synchronized(empresas) { empresas.clear() }; ia.clear() } // aquí y no en onPageStarted, que puede llegar después de los primeros bloqueos
       if (r.isForMainFrame || !(u.startsWith("http:") || u.startsWith("https:"))) return null
-      val sitio = Bloqueador.host(url)
-      if (Datos.aj("bloqueador")) Bloqueador.rastreador(u, sitio)?.let { e -> synchronized(empresas) { empresas[e] = (empresas[e] ?: 0) + 1 }; nav.bloqueadosSesion++; enPrincipal { nav.pintarPronto() }; return vacia }
+      val sitio = Bloqueador.host(url); val libre = Datos.aj("bloqueador") && Bloqueador.permitido(sitio, privada)
+      if (Datos.aj("bloqueador") && !libre) Bloqueador.rastreador(u, sitio)?.let { e -> synchronized(empresas) { empresas[e] = (empresas[e] ?: 0) + 1 }; nav.bloqueadosSesion++; enPrincipal { nav.pintarPronto() }; return vacia }
+      if (Datos.aj("bloqueador") && !libre && Datos.aj("ia")) try { val h = Bloqueador.host(u); if (IA.rastrea(u, h, sitio, r)) { ia.add(h); if (!privada) Bloqueador.anotarIA(h) } } catch (e: Exception) {}
       if (Datos.aj("aprender") && !privada) Bloqueador.aprender(u, sitio)
       return null
     }

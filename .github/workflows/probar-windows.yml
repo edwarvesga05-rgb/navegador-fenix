@@ -43,6 +43,9 @@ jobs:
             if ((Version) -notlike "$ultima*") { throw 'No se actualizo' }
             Start-Sleep 5; Start-Process $exe; Start-Sleep 15; Captura 'actualizado'
             if (-not (Get-Process NavegadorFenix | Where-Object MainWindowTitle)) { throw 'La version nueva no se abrio' }
+            "Ventana nueva: $((Get-Process NavegadorFenix | Where-Object MainWindowTitle).MainWindowTitle)"
+            $j = Get-Content "$env:APPDATA\Navegador Fenix\fenix.json" -Raw | ConvertFrom-Json
+            "Codigo de equipo desde Windows: $(-not $j.idEquipo); licencia: $([bool]$j.licencia)"
           }
       - uses: actions/upload-artifact@v4
         if: always()

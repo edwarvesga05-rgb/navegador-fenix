@@ -1,6 +1,6 @@
 const { app, BaseWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard, systemPreferences } = require('electron');
 const path = require('path'), fs = require('fs/promises'), crypto = require('crypto');
-const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar'), licencia = require('./licencia');
+const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar'), licencia = require('./licencia'), ia = require('./ia');
 
 app.setName('Navegador Fenix');
 if (process.env.FENIX_PERFIL) app.setPath('userData', process.env.FENIX_PERFIL);
@@ -28,6 +28,30 @@ const interna = (u) => /^fenix:/i.test(u || '');
 // Sitio de la pestaña que hace la petición.
 const sitioDe = (d, p = pestanas.find((x) => x.wc.id === d.webContentsId)) => sitio(p ? p.wc.getURL() : d.referrer);
 const ajena = (d) => { if (!aj().cookiesTerceros || d.resourceType === 'mainFrame') return false; const s = sitioDe(d); return !!s && !interna(d.url) && antid.principal(s) !== antid.principal(sitio(d.url)); };
+// Sitios donde el usuario apagó el bloqueo. Los de pestañas privadas solo viven en memoria.
+const permitidosPrivados = new Set();
+const permitido = (s, esPrivada) => { const d = antid.principal(s); return almacen.datos.sitiosPermitidos.includes(d) || (esPrivada && permitidosPrivados.has(d)); };
+function permitirSitio(p, si) {
+  const d = antid.principal(sitio(p.wc.getURL())); if (!d || !/^https?:/.test(p.wc.getURL())) return;
+  if (!si) return bloquearSitio(d);
+  if (p.privada) permitidosPrivados.add(d); else if (!almacen.datos.sitiosPermitidos.includes(d)) { almacen.datos.sitiosPermitidos.push(d); almacen.guardar(); }
+  p.wc.reload(); avisar();
+}
+function bloquearSitio(d) {
+  permitidosPrivados.delete(d); almacen.datos.sitiosPermitidos = almacen.datos.sitiosPermitidos.filter((x) => x !== d); almacen.guardar();
+  for (const p of pestanas) if (/^https?:/.test(p.wc.getURL()) && antid.principal(sitio(p.wc.getURL())) === d) p.wc.reload();
+  avisar();
+}
+// La IA está a prueba: anota qué servidores bloquearía, sin bloquear nada y sin guardar en qué web los vio.
+function opinarIA(d, s, p, esPrivada) {
+  const host = sitio(d.url); if (!s || !host || interna(d.url)) return;
+  let f = false; try { f = !!d.frame?.parent; } catch {}
+  if (!ia.rastrea({ url: d.url, host, dominio: antid.principal(host), dominioSitio: antid.principal(s), tipo: d.resourceType, metodo: d.method, enMarco: f, subida: 0 })) return;
+  if (p) p.ia[host] = (p.ia[host] || 0) + 1;
+  if (esPrivada) return;
+  const l = almacen.datos.ia; if (!Object.hasOwn(l, host) && Object.keys(l).length >= 500) return;
+  l[host] = (Object.hasOwn(l, host) ? l[host] : 0) + 1; almacen.guardar();
+}
 // Hora e idioma del país de la VPN, si está conectada y la opción encendida.
 const disfraz = () => (aj().antidetect && aj().hora && vpn.estado.fase === 'conectada' && vpn.estado.zona ? { zona: vpn.estado.zona, idioma: vpn.estado.idioma } : null);
 function prepararSesion(ses, esPrivada) {
@@ -38,8 +62,9 @@ function prepararSesion(ses, esPrivada) {
     if (!licencia.valida()) return ok({ cancel: true }); // sin licencia no se navega
     if (aj().limpiar && d.method === 'GET' && /^(main|sub)Frame$/.test(d.resourceType)) { const u = antid.limpiar(d.url); if (u) return ok({ redirectURL: u }); }
     if (aj().bloqueador && d.resourceType !== 'mainFrame') {
-      const p = pestanas.find((x) => x.wc.id === d.webContentsId), s = sitioDe(d, p), e = antid.rastreador(d.url, s, aj().aprender ? almacen.datos.aprendidos : {});
+      const p = pestanas.find((x) => x.wc.id === d.webContentsId), s = sitioDe(d, p), libre = permitido(s, esPrivada), e = !libre && antid.rastreador(d.url, s, aj().aprender ? almacen.datos.aprendidos : {});
       if (e) { bloqueados++; if (p) { p.bloqueados++; p.empresas[e] = (p.empresas[e] || 0) + 1; avisar(); } return ok({ cancel: true }); }
+      if (!libre && aj().ia) opinarIA(d, s, p, esPrivada);
       if (aj().aprender && !esPrivada && s && antid.aprender(d.url, s, almacen.datos)) almacen.guardar();
     }
     ok({});
@@ -96,7 +121,7 @@ const PREF = (esPrivada) => ({ session: esPrivada ? privada : normal, preload: p
 function abrir(url = 'fenix://inicio/', { esPrivada = false, segundoPlano = false, wcExistente = null, despuesDe = null } = {}) {
   const vista = new WebContentsView({ webPreferences: PREF(esPrivada), ...(wcExistente && { webContents: wcExistente }) });
   const wc = vista.webContents;
-  const p = { id: ++sec, vista, wc, privada: esPrivada, titulo: '', icono: '', cargando: false, bloqueados: 0, empresas: {}, aviso: null, fallo: '' };
+  const p = { id: ++sec, vista, wc, privada: esPrivada, titulo: '', icono: '', cargando: false, bloqueados: 0, empresas: {}, ia: {}, aviso: null, fallo: '' };
   const i = despuesDe ? pestanas.indexOf(despuesDe) : -1;
   i >= 0 ? pestanas.splice(i + 1, 0, p) : pestanas.push(p);
   vista.setBackgroundColor('#ffffff'); vista.setVisible(false);
@@ -113,7 +138,7 @@ function abrir(url = 'fenix://inicio/', { esPrivada = false, segundoPlano = fals
   };
   wc.on('will-frame-navigate', vigilar);
   wc.on('will-redirect', (e) => { if (interna(e.url) || /^file:/i.test(e.url)) e.preventDefault(); });
-  wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) { p.bloqueados = 0; p.empresas = {}; p.icono = ''; if (!e.url.startsWith('fenix://error')) p.fallo = ''; avisar(); } });
+  wc.on('did-start-navigation', (e) => { if (e.isMainFrame && !e.isSameDocument) { p.bloqueados = 0; p.empresas = {}; p.ia = {}; p.icono = ''; if (!e.url.startsWith('fenix://error')) p.fallo = ''; avisar(); } });
   wc.on('did-start-loading', () => { p.cargando = true; avisar(); });
   wc.on('did-stop-loading', () => { p.cargando = false; avisar(); });
   wc.on('page-title-updated', (_e, t) => { p.titulo = t; anotar(p, true); avisar(); });
@@ -242,7 +267,7 @@ function avisar() {
       pestanas: pestanas.map((p) => ({ id: p.id, titulo: interna(p.wc.getURL()) ? PAGINAS[sitio(p.wc.getURL())] : p.titulo || urlVisible(p) || 'Nueva pestaña', icono: p.icono, interna: interna(p.wc.getURL()) || !p.wc.getURL(), cargando: p.cargando, privada: p.privada })),
       activa: activa?.id, url, cargando: !!activa?.cargando, privada: !!activa?.privada,
       atras: !!activa?.wc.navigationHistory.canGoBack(), adelante: !!activa?.wc.navigationHistory.canGoForward(),
-      favorita: almacen.datos.favoritos.some((f) => f.url === url), marcable: /^https?:/.test(url), bloqueados: activa?.bloqueados || 0,
+      favorita: almacen.datos.favoritos.some((f) => f.url === url), marcable: /^https?:/.test(url), bloqueados: activa?.bloqueados || 0, permitido: !!activa && /^https?:/.test(url) && aj().bloqueador && permitido(sitio(url), activa.privada),
       vpn: vpn.estado, antidetect: aj().antidetect, aviso: ((a) => a && { id: a.id, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
       bajando: descargas.filter((d) => d.item).length,
     });
@@ -281,8 +306,8 @@ const ORDENES = {
     Menu.buildFromTemplate(l.map((c) => ({ label: c.usuario || '(sin usuario)', click: () => rellenar(p, c) }))).popup({ window: win, x: Math.round(x), y: Math.round(y) });
   },
   rastreadores: ({ x, y }) => {
-    const l = Object.entries(activa?.empresas || {}).sort((a, b) => b[1] - a[1]); if (!l.length) return;
-    Menu.buildFromTemplate([{ label: 'Intentaron rastrearte aquí', enabled: false }, ...l.slice(0, 20).map(([n, c]) => ({ label: `${n} (${c})`, enabled: false })), { type: 'separator' }, { label: 'Abrir Antideteck Fénix', click: () => irInterna('antideteck') }]).popup({ window: win, x: Math.round(x), y: Math.round(y) });
+    const l = Object.entries(activa?.empresas || {}).sort((a, b) => b[1] - a[1]), p = activa, si = !!p && permitido(sitio(p.wc.getURL()), p.privada); if (!l.length && !si) return;
+    Menu.buildFromTemplate([{ label: si ? 'El bloqueo está apagado en este sitio' : 'Intentaron rastrearte aquí', enabled: false }, ...l.slice(0, 20).map(([n, c]) => ({ label: `${n} (${c})`, enabled: false })), { type: 'separator' }, { label: si ? 'Volver a bloquear en este sitio' : 'Permitir en este sitio', click: () => permitirSitio(p, !si) }, { label: 'Abrir Antideteck Fénix', click: () => irInterna('antideteck') }]).popup({ window: win, x: Math.round(x), y: Math.round(y) });
   },
   menu: ({ x, y }) => Menu.buildFromTemplate(menuPrincipal()).popup({ window: win, x: Math.round(x), y: Math.round(y) }),
 };
@@ -351,15 +376,16 @@ const ACC = {
   datos: () => ({
     ajustes: aj(), buscadores: Object.entries(BUSCADORES).map(([id, [n]]) => ({ id, nombre: n })), favoritos: almacen.datos.favoritos, vpn: vpn.estado, bloqueados,
     ...((v) => ({ elegido: v.elegido, servidores: v.lista.map(({ clave, texto, ...c }) => ({ ...c, tieneClave: !!clave })) }))(almacen.leerVpn()),
-    aprendidos: Object.keys(almacen.datos.aprendidos), dominios: antid.totalDominios, pagina: ultimaWeb && { sitio: sitio(ultimaWeb.wc.getURL()), empresas: Object.entries(ultimaWeb.empresas).sort((a, b) => b[1] - a[1]) },
+    aprendidos: Object.keys(almacen.datos.aprendidos), dominios: antid.totalDominios, pagina: ultimaWeb && { sitio: sitio(ultimaWeb.wc.getURL()), empresas: Object.entries(ultimaWeb.empresas).sort((a, b) => b[1] - a[1]), ia: Object.keys(ultimaWeb.ia), permitido: permitido(sitio(ultimaWeb.wc.getURL()), ultimaWeb.privada) },
+    permitidos: almacen.datos.sitiosPermitidos, ia: Object.entries(almacen.datos.ia).sort((a, b) => b[1] - a[1]),
     cifrable: almacen.cifrable(), actualizacion: act.estado,
     version: app.getVersion(), mac: MAC, chromium: process.versions.chrome, electron: process.versions.electron,
   }),
   historial: (q) => { const t = String(q || '').toLowerCase(); return almacen.datos.historial.filter((h) => !t || (h.url + h.titulo).toLowerCase().includes(t)).slice(0, 300); },
-  borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) almacen.datos.observados = {}; almacen.guardar(); },
+  borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) { almacen.datos.observados = {}; almacen.datos.ia = {}; } almacen.guardar(); },
   borrarFavorito: (url) => { almacen.datos.favoritos = almacen.datos.favoritos.filter((f) => f.url !== url); almacen.guardar(); avisar(); },
   ajuste: async ({ clave, valor }) => {
-    if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar', 'animar'].includes(clave) || typeof valor !== 'boolean') return;
+    if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar', 'animar', 'ia'].includes(clave) || typeof valor !== 'boolean') return;
     aj()[clave] = valor; almacen.guardar();
     for (const p of pestanas) p.wc.setWebRTCIPHandlingPolicy(politicaRTC());
     if (clave === 'killSwitch' && !valor && vpn.estado.fase === 'error') await vpn.desconectar();
@@ -394,8 +420,12 @@ const ACC = {
   vpnOlvidar: async (id) => { const v = almacen.leerVpn(); if (v.elegido === id && vpn.activa()) await vpn.desconectar(); v.lista = v.lista.filter((x) => x.id !== id); if (v.elegido === id) v.elegido = v.lista[0]?.id ?? null; almacen.ponerVpn(v); },
   vpnConectar: (id) => { if (!licencia.valida()) throw new Error('Activa tu licencia para usar la VPN.'); const v = almacen.leerVpn(); if (id) { v.elegido = id; almacen.ponerVpn(v); } const c = elegido(); if (!c) throw new Error('Primero agrega un servidor.'); vpn.conectar(c); },
   olvidarRastreador: (d) => { delete almacen.datos.aprendidos[d]; if (!almacen.datos.noAprender.includes(d)) almacen.datos.noAprender.push(d); almacen.guardar(); },
+  permitirSitio: (si) => { if (ultimaWeb) permitirSitio(ultimaWeb, si === true); },
+  bloquearSitio: (d) => bloquearSitio(String(d)),
+  iaCopiar: () => clipboard.writeText('IA de Fénix ' + app.getVersion() + ', servidores que habría bloqueado:\n' + Object.entries(almacen.datos.ia).sort((a, b) => b[1] - a[1]).map(([h, n]) => h + ' ' + n).join('\n')),
+  iaBorrar: () => { almacen.datos.ia = {}; almacen.guardar(); },
   vpnDesconectar: () => vpn.desconectar(),
-  borrarDatos: async () => { almacen.datos.historial = []; almacen.datos.observados = {}; almacen.guardar(); await normal.clearCache(); await normal.clearStorageData(); await normal.clearAuthCache(); permisos.clear(); },
+  borrarDatos: async () => { almacen.datos.historial = []; almacen.datos.observados = {}; almacen.datos.ia = {}; almacen.guardar(); await normal.clearCache(); await normal.clearStorageData(); await normal.clearAuthCache(); permisos.clear(); },
   nuevaIdentidad: async () => {
     secreto = crypto.randomBytes(32); permisos.clear();
     for (const s of [normal, privada]) { await s.clearStorageData(); await s.clearCache(); await s.clearAuthCache(); await s.closeAllConnections(); }

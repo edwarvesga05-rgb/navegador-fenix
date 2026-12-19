@@ -8,11 +8,14 @@ import java.net.URL
 object Bloqueador {
   private fun activo(n: String) = Datos.app.assets.open(n).bufferedReader().use { it.readText() }
   private val empresas: Map<String, String> by lazy { JSONObject(activo("datos/empresas.json")).let { j -> j.keys().asSequence().associateWith { j.getString(it) } } }
+  /** Lista ampliada con EasyList y EasyPrivacy (ver su encabezado). */
+  private val lista: Set<String> by lazy { Datos.app.assets.open("datos/lista.txt").bufferedReader().useLines { l -> l.filterTo(HashSet(120000)) { it.isNotEmpty() && it[0] != '#' } } }
+  private val sinGtm = setOf("computrabajo.com") // webs incompletas sin el gestor de etiquetas de Google
   private val d by lazy { JSONObject(activo("datos/antideteck.json")) }
   private val segundo by lazy { d.getJSONArray("segundoNivel").textos().toSet() }
   private val permitidos by lazy { d.getJSONArray("permitidos").textos().toSet() }
   private val parametros by lazy { d.getJSONArray("parametros").textos().toSet() }
-  val total get() = empresas.size
+  val total get() = empresas.size + lista.size
   fun idioma(pais: String) = d.getJSONObject("idiomas").optString(pais, "en-US")
 
   fun host(u: String?) = try { URL(u).host.lowercase() } catch (e: Exception) { "" }
@@ -24,9 +27,21 @@ object Bloqueador {
   /** Empresa que rastrea, o null si la petición es legítima. */
   fun rastreador(url: String, sitio: String): String? {
     val h = host(url); if (h.isEmpty() || sitio.isEmpty() || dominio(h) == dominio(sitio)) return null
-    var x = h; while ('.' in x) { empresas[x]?.let { return it }; x = x.substringAfter('.') }
+    if (h == "www.googletagmanager.com" && dominio(sitio) in sinGtm) return null
+    var x = h; while ('.' in x) { empresas[x]?.let { return it }; if (x in lista) return x; x = x.substringAfter('.') }
     val p = dominio(h); return if (Datos.aj("aprender") && synchronized(Datos) { Datos.json.getJSONObject("aprendidos").has(p) }) "Aprendido: $p" else null
   }
+  // ---------- Sitios donde el usuario apagó el bloqueo. Los de pestañas privadas solo viven en memoria. ----------
+  val permitidosPrivados: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+  fun permitido(sitio: String, privada: Boolean): Boolean { val x = dominio(sitio); return x.isNotEmpty() && (synchronized(Datos) { x in Datos.json.getJSONArray("sitiosPermitidos").textos() } || privada && x in permitidosPrivados) }
+  fun permitir(sitio: String, privada: Boolean) {
+    val x = dominio(sitio); if (x.isEmpty()) return
+    if (privada) permitidosPrivados.add(x) else { synchronized(Datos) { Datos.json.getJSONArray("sitiosPermitidos").let { if (x !in it.textos()) it.put(x) } }; Datos.guardar() }
+  }
+  fun bloquear(x: String) { permitidosPrivados.remove(x); synchronized(Datos) { Datos.json.put("sitiosPermitidos", JSONArray(Datos.json.getJSONArray("sitiosPermitidos").textos().filter { it != x })) }; Datos.guardar() }
+  /** La IA está a prueba: anota qué servidores bloquearía, sin guardar en qué web los vio. */
+  fun anotarIA(host: String) { synchronized(Datos) { val l = Datos.json.getJSONObject("ia"); if (!l.has(host) && l.length() >= 500) return; l.put(host, l.optInt(host) + 1) }; Datos.guardar() }
+  fun anotadosIA(): List<Pair<String, Int>> = synchronized(Datos) { val l = Datos.json.getJSONObject("ia"); l.keys().asSequence().map { it to l.getInt(it) }.toList() }.sortedByDescending { it.second }
   fun limpiar(url: String): String? {
     val i = url.indexOf('?'); if (i < 0) return null
     val fin = url.indexOf('#', i).let { if (it < 0) url.length else it }; val partes = url.substring(i + 1, fin).split('&')
