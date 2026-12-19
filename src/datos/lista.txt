@@ -1,5 +1,5 @@
 # Dominios de rastreo y publicidad tomados de EasyList y EasyPrivacy, de The EasyList authors (https://easylist.to/).
-# Licencia CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). Cambios: solo reglas de dominio completo, sin servicios de pago, acceso ni antifraude. Esta lista derivada conserva esa licencia.
+# Licencia CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/). Cambios: solo reglas de dominio completo, sin servicios de pago, acceso ni antifraude, ni los que arman parte del contenido visible de las tiendas. Esta lista derivada conserva esa licencia.
 0.myikas.com
 000491b06a.com
 0017c6c37c.com

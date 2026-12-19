@@ -1,7 +1,7 @@
 // Abre webs reales con el bloqueo apagado y encendido y compara lo que se ve. No publica nada.
 const { app, BrowserWindow, session } = require('electron'), B = require('../src/bloqueador'), IA = require('../src/ia');
 const EMP = require('../src/datos/empresas.json');
-const S = 'homecenter.com.co computrabajo.com.co elheraldo.co'.split(' ');
+const S = 'homecenter.com.co falabella.com.co sodimac.cl falabella.com exito.com jumbocolombia.com olimpica.com alkosto.com ktronix.com dafiti.com.co avianca.com latamairlines.com nike.com adidas.co zara.com eltiempo.com infobae.com fincaraiz.com.co metrocuadrado.com claro.com.co tigo.com.co easy.cl paris.cl ripley.cl liverpool.com.mx coppel.com elektra.mx walmart.com.mx plazavea.com.pe fravega.com garbarino.com carulla.com makro.com.co d1.com.co panamericana.com.co tiendasjumbo.co arturocalle.com totto.com studiof.com.co koaj.co offcorss.com velez.com.co decathlon.com.co ikea.com.co pepeganga.com cruzverde.com.co larebajavirtual.com farmatodo.com.co cinecolombia.com tuboleta.com wingo.com jetsmart.com copaair.com'.split(' ');
 const espera = (ms) => new Promise((r) => setTimeout(r, ms)), limite = (p, ms) => Promise.race([p.catch(() => null), espera(ms).then(() => null)]);
 app.userAgentFallback = app.userAgentFallback.replace(/ (?:navegador-fenix|Electron)\/\S+/gi, '').replace(/Chrome\/(\d+)\.\S+/, 'Chrome/$1.0.0.0');
 let n = 0;
@@ -18,5 +18,5 @@ async function mirar(sitio, bloquear) {
 process.on('uncaughtException', () => {}); app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const cola = [...S];
-  await Promise.all([0, 1, 2].map(async () => { while (cola.length) { const s = cola.shift(); for (let k = 0; k < 2; k++) for (const v of [false, 'vieja', 'nueva', 'toda', 'sinAdobe', 'sinGTM']) { const r = await mirar(s, v); console.log('R:' + JSON.stringify({ s, v, t: r.t, i: r.i, a: r.a, b: r.b, q: r.q })); } } })); app.exit();
+  await Promise.all([0, 1, 2].map(async () => { while (cola.length) { const s = cola.shift(); for (let k = 0; k < 1; k++) for (const v of [false, 'vieja', 'toda', false]) { const r = await mirar(s, v); console.log('R:' + JSON.stringify({ s, v, t: r.t, i: r.i, a: r.a, b: r.b, q: r.q })); } } })); app.exit();
 });
