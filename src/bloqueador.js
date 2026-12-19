@@ -18,6 +18,8 @@ const SIN_GTM = new Set(['computrabajo.com']);
 function rastreador(url, sitio, aprendidos) {
   const h = host(url);
   if (!h || !sitio || principal(h) === principal(sitio)) return null;
+  if ((h === 'www.facebook.com' || h === 'facebook.com') && /^https?:\/\/[^/]+\/tr(?:[/?#]|$)/i.test(url)) return 'Meta (Facebook)'; // solo el píxel, no el acceso ni los comentarios
+  if (h === 'browser.events.data.microsoft.com' && !/(^|\.)(microsoft|office|office365|live|outlook|sharepoint|microsoftonline|msn|bing|xbox|windows|azure|skype|visualstudio|onedrive)\.com$|(^|\.)cloud\.microsoft$/.test(sitio)) return 'Microsoft';
   if (h === 'www.googletagmanager.com' && SIN_GTM.has(principal(sitio))) return null;
   for (let d = h; d.includes('.'); d = d.slice(d.indexOf('.') + 1)) { if (Object.hasOwn(EMPRESAS, d)) return EMPRESAS[d]; if (LISTA.has(d)) return d; }
   const p = principal(h);
