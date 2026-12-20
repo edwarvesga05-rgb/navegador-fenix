@@ -50,7 +50,7 @@ function bloquearSitio(d) {
 // los programas y marcos, que pueden dañar una página, solo cuando ya sospechó del mismo servidor en 3 sitios distintos.
 const avisadosIA = new Set();
 function bloqueaIA(d, s, p, esPrivada) {
-  const host = sitio(d.url), datos = almacen.datos; if (!s || !host || interna(d.url) || datos.iaPermitidos.includes(host)) return false;
+  const host = sitio(d.url), datos = almacen.datos; if (!s || !host || !/^(https?|wss?):/.test(d.url) || interna(d.url) || datos.iaPermitidos.includes(host)) return false;
   let f = false; try { f = !!d.frame?.parent; } catch {}
   const ds = antid.principal(s);
   if (!ia.rastrea({ url: d.url, host, dominio: antid.principal(host), dominioSitio: ds, tipo: d.resourceType, metodo: d.method, enMarco: f, subida: 0 })) return false;
