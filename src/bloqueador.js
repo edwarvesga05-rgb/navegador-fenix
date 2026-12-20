@@ -1,7 +1,7 @@
 // Bloqueo de rastreadores, limpieza de enlaces y aprendizaje (de tu Antideteck 2.0).
 // La lista está en datos/empresas.json: "dominio": "empresa". Agrega ahí los que quieras.
 // datos/lista.txt amplía la lista con EasyList y EasyPrivacy (ver su encabezado).
-const LISTA = new Set(require('fs').readFileSync(require('path').join(__dirname, 'datos', 'lista.txt'), 'utf8').split('\n').filter((l) => l && l[0] !== '#'));
+const LISTA = new Set(require('fs').readFileSync(require('path').join(__dirname, 'datos', 'lista.txt'), 'utf8').split(/\r?\n/).filter((l) => l && l[0] !== '#'));
 const EMPRESAS = require('./datos/empresas.json'), D = require('./datos/antideteck.json');
 const SEGUNDO = new Set(D.segundoNivel), PERMITIDOS = new Set(D.permitidos), PARAMETROS = new Set(D.parametros);
 
@@ -13,11 +13,13 @@ function principal(h) {
   return p.length <= 2 ? h : p.slice(SEGUNDO.has(p.slice(-2).join('.')) ? -3 : -2).join('.');
 }
 // Webs que salen incompletas sin el gestor de etiquetas de Google.
-const SIN_GTM = new Set(['tigo.com.co', 'computrabajo.com']);
+const SIN_GTM = new Set(['computrabajo.com']);
 // Devuelve la empresa que rastrea, o null si la petición es legítima.
 function rastreador(url, sitio, aprendidos) {
   const h = host(url);
   if (!h || !sitio || principal(h) === principal(sitio)) return null;
+  if ((h === 'www.facebook.com' || h === 'facebook.com') && /^https?:\/\/[^/]+\/tr(?:[/?#]|$)/i.test(url)) return 'Meta (Facebook)'; // solo el píxel, no el acceso ni los comentarios
+  if (h === 'browser.events.data.microsoft.com' && !/(^|\.)(microsoft|office|office365|live|outlook|sharepoint|microsoftonline|msn|bing|xbox|windows|azure|skype|visualstudio|onedrive)\.com$|(^|\.)cloud\.microsoft$/.test(sitio)) return 'Microsoft';
   if (h === 'www.googletagmanager.com' && SIN_GTM.has(principal(sitio))) return null;
   for (let d = h; d.includes('.'); d = d.slice(d.indexOf('.') + 1)) { if (Object.hasOwn(EMPRESAS, d)) return EMPRESAS[d]; if (LISTA.has(d)) return d; }
   const p = principal(h);
