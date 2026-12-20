@@ -13,6 +13,7 @@ const BUSCADORES = {
   duckduckgo: ['DuckDuckGo', 'https://duckduckgo.com/?q='], google: ['Google', 'https://www.google.com/search?q='],
   brave: ['Brave Search', 'https://search.brave.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='],
 };
+const tituloDe = (p) => { const u = p.wc.getURL(), n = interna(u) ? PAGINAS[sitio(u)] : p.titulo || urlVisible(p) || PAGINAS.inicio; return p.privada && n === PAGINAS.inicio ? 'Nueva Pestaña Privada' : n; };
 const PAGINAS = { inicio: 'Nueva pestaña', favoritos: 'Favoritos', historial: 'Historial', descargas: 'Descargas', vpn: 'VPN Fénix', antideteck: 'Antideteck Fénix', ajustes: 'Ajustes', claves: 'Contraseñas', licencia: 'Licencia', error: 'No se pudo abrir' };
 const MAC = process.platform === 'darwin';
 const ALTO = 88, ALTO_BUSCAR = 44, ALTO_AVISO = 48;
@@ -284,14 +285,14 @@ function avisar() {
     pend = false; if (win && !win.isDestroyed() && aj().restaurar) guardarSesion(); if (!win || win.isDestroyed() || ui.webContents.isDestroyed()) return;
     const url = activa ? urlVisible(activa) : '';
     ui.webContents.send('estado', {
-      pestanas: pestanas.map((p) => ({ id: p.id, titulo: interna(p.wc.getURL()) ? PAGINAS[sitio(p.wc.getURL())] : p.titulo || urlVisible(p) || 'Nueva pestaña', icono: p.icono, interna: interna(p.wc.getURL()) || !p.wc.getURL(), cargando: p.cargando, privada: p.privada })),
+      pestanas: pestanas.map((p) => ({ id: p.id, titulo: tituloDe(p), icono: p.icono, interna: interna(p.wc.getURL()) || !p.wc.getURL(), cargando: p.cargando, privada: p.privada })),
       activa: activa?.id, url, cargando: !!activa?.cargando, privada: !!activa?.privada,
       atras: !!activa?.wc.navigationHistory.canGoBack(), adelante: !!activa?.wc.navigationHistory.canGoForward(),
       favorita: almacen.datos.favoritos.some((f) => f.url === url), marcable: /^https?:/.test(url), bloqueados: activa?.bloqueados || 0, permitido: !!activa && /^https?:/.test(url) && aj().bloqueador && permitido(sitio(url), activa.privada),
       vpn: vpn.estado, antidetect: aj().antidetect, aviso: ((a) => a && { id: a.id, ia: !!a.ia, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
       bajando: descargas.filter((d) => d.item).length,
     });
-    win.setTitle(`${activa?.titulo || 'Nueva pestaña'} - Navegador Fénix`);
+    win.setTitle(`${activa ? tituloDe(activa) : 'Nueva pestaña'} - Navegador Fénix`);
   }, 30);
 }
 function avisarPaginas(que) { for (const p of pestanas) if (interna(p.wc.getURL())) p.wc.send('pagina-cambio', que); }

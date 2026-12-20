@@ -28,3 +28,4 @@ button:disabled{opacity:.35}:focus-visible{outline:2px solid var(--brasa);outlin
 @media(max-width:860px){.con span{display:none}.con{padding:0}}
 
 #av-logo{width:32px;height:32px;border-radius:7px;flex:none}#aviso.ia{background:#14261a;color:#f1ead2;border-top-color:#e5ab2e}#aviso.ia #av-texto{flex:1;font-weight:600}#aviso.ia button:hover{background:#fff2}#aviso.ia #av-si{color:#18241b}
+.p.privada{width:236px;flex-basis:236px}
