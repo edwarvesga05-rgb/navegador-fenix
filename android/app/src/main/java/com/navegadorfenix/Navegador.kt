@@ -255,11 +255,21 @@ class Navegador : Activity() {
   fun ponerAviso(p: Pestana, a: Aviso) { p.aviso?.cerrar?.invoke(); p.aviso = a; pintarPronto() }
   fun avisar(a: Aviso, ms: Long = 0) { avisoGlobal = a; pintarPronto(); if (ms > 0) principal.postDelayed({ if (avisoGlobal === a) { avisoGlobal = null; pintarPronto() } }, ms) }
   fun responder(a: Aviso, si: Boolean, u: String = "", c: String = "", nunca: Boolean = false) { if (avisoGlobal === a) avisoGlobal = null; pestanas.find { it.aviso === a }?.aviso = null; if (si) a.si(u, c) else if (nunca) a.nunca() else a.cerrar?.invoke(); pintar() }
+  val avisadosIA = HashSet<String>()
+  /** Un aviso por servidor, la primera vez. Se cierra solo y nunca tapa otro más importante. */
+  fun avisarIA(p: Pestana, host: String) {
+    val ya = p.aviso; if (p !in pestanas || ya != null && ya.ia.isEmpty() || !avisadosIA.add(host)) return
+    val l = ya?.ia.orEmpty() + host
+    val a = Aviso("Sitio de rastreo bloqueado por la IA de Fénix: ${l[0]}" + if (l.size > 1) " y ${l.size - 1} más" else "", "Entendido", "", "Permitir", si = { _, _ -> }, nunca = { l.forEach { Bloqueador.permitirIA(it) }; if (p.viva) p.recargar() }, ia = l)
+    ponerAviso(p, a); principal.postDelayed({ if (p.aviso === a) { p.aviso = null; pintarPronto() } }, 8000)
+  }
   private fun pintarAviso() {
     val a = avisoActual; if (a === avisoPintado) return; avisoPintado = a; zonaAviso.removeAllViews(); zonaAviso.visibility = if (a == null) View.GONE else View.VISIBLE; if (a == null) return
-    zonaAviso.addView(texto(a.texto, 15f)); val u = campo("Usuario"); val c = campo("Contraseña", true)
+    val deIA = a.ia.isNotEmpty(); zonaAviso.setBackgroundColor((if (deIA) 0xFF14261A else 0xFFFFF5D9).toInt()); val t = texto(a.texto, 15f)
+    if (deIA) zonaAviso.addView(fila().apply { gravity = android.view.Gravity.CENTER_VERTICAL; t.setTextColor(0xFFF1EAD2.toInt()); addView(android.widget.ImageView(context).apply { setImageResource(R.drawable.ave); contentDescription = "Fénix" }, LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(10) }); addView(t, LinearLayout.LayoutParams(0, -2, 1f)) }, -1, -2) else zonaAviso.addView(t)
+    val u = campo("Usuario"); val c = campo("Contraseña", true)
     if (a.campos) zonaAviso.addView(fila().apply { setPadding(0, dp(6), 0, 0); addView(u, LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) }); addView(c, LinearLayout.LayoutParams(0, dp(44), 1f)) }, -1, -2)
-    zonaAviso.addView(fila().apply { setPadding(0, dp(6), 0, dp(4)); addView(boton(a.botonSi, true) { responder(a, true, u.text.toString(), c.text.toString()) }); if (a.botonNunca.isNotEmpty()) addView(boton(a.botonNunca) { responder(a, false, nunca = true) }); addView(boton(a.botonNo) { responder(a, false) }) })
+    zonaAviso.addView(fila().apply { setPadding(0, dp(6), 0, dp(4)); addView(boton(a.botonSi, true) { responder(a, true, u.text.toString(), c.text.toString()) }); if (a.botonNunca.isNotEmpty()) addView(boton(a.botonNunca) { responder(a, false, nunca = true) }.apply { if (deIA) setTextColor(0xFFF1EAD2.toInt()) }); if (a.botonNo.isNotEmpty()) addView(boton(a.botonNo) { responder(a, false) }) })
   }
   fun decir(t: String) = Toast.makeText(this, t, Toast.LENGTH_LONG).show()
   fun claveEscrita(p: Pestana, origen0: String, usuario: String, clave: String) {

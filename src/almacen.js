@@ -4,7 +4,7 @@ const { app, safeStorage } = require('electron');
 
 const BASE = {
   ajustes: { buscador: 'duckduckgo', bloqueador: true, antidetect: true, killSwitch: true, vpnAlIniciar: false, hora: true, aprender: true, limpiar: true, cookiesTerceros: true, guardarClaves: true, restaurar: false, animar: true, ia: true, iaPrivada: false },
-  favoritos: [], historial: [], vpn: null, aprendidos: {}, observados: {}, noAprender: [], sitiosPermitidos: [], ia: {}, claves: null, noGuardar: [], sesion: [], restaurarUnaVez: false, licencia: null, relojLicencia: 0, idEquipo: '',
+  favoritos: [], historial: [], vpn: null, aprendidos: {}, observados: {}, noAprender: [], sitiosPermitidos: [], iaBloqueados: {}, iaVistos: {}, iaPermitidos: [], claves: null, noGuardar: [], sesion: [], restaurarUnaVez: false, licencia: null, relojLicencia: 0, idEquipo: '',
 };
 let datos = structuredClone(BASE), reloj;
 const archivo = () => path.join(app.getPath('userData'), 'fenix.json');
@@ -15,6 +15,7 @@ function cargar() {
   try {
     const d = JSON.parse(txt);
     datos = { ...structuredClone(BASE), ...d, ajustes: { ...BASE.ajustes, ...d.ajustes } };
+    delete datos.ia; // notas de cuando la IA solo avisaba
   } catch { fs.renameSync(archivo(), archivo() + '.danado'); } // no se pierde: queda copia
 }
 function guardarYa() {

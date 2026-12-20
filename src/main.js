@@ -45,16 +45,32 @@ function bloquearSitio(d) {
   for (const p of pestanas) if (/^https?:/.test(p.wc.getURL()) && antid.principal(sitio(p.wc.getURL())) === d) p.wc.reload();
   avisar();
 }
-// La IA está a prueba: anota qué servidores bloquearía, sin bloquear nada y sin guardar en qué web los vio. De las privadas solo si el usuario lo enciende.
-function opinarIA(d, s, p, esPrivada) {
-  const host = sitio(d.url); if (!s || !host || interna(d.url)) return;
+// La IA bloquea lo que reconoce como rastreo y no está en la lista. Los envíos de datos e imágenes, al momento;
+// los programas y marcos, que pueden dañar una página, solo cuando ya sospechó del mismo servidor en 3 sitios distintos.
+const avisadosIA = new Set();
+function bloqueaIA(d, s, p, esPrivada) {
+  const host = sitio(d.url), datos = almacen.datos; if (!s || !host || interna(d.url) || datos.iaPermitidos.includes(host)) return false;
   let f = false; try { f = !!d.frame?.parent; } catch {}
-  if (!ia.rastrea({ url: d.url, host, dominio: antid.principal(host), dominioSitio: antid.principal(s), tipo: d.resourceType, metodo: d.method, enMarco: f, subida: 0 })) return;
+  const ds = antid.principal(s);
+  if (!ia.rastrea({ url: d.url, host, dominio: antid.principal(host), dominioSitio: ds, tipo: d.resourceType, metodo: d.method, enMarco: f, subida: 0 })) return false;
+  const guarda = !esPrivada || aj().iaPrivada, v = Object.hasOwn(datos.iaVistos, host) ? datos.iaVistos[host] : [];
+  if (guarda && v.length < 3 && !v.includes(ds)) { datos.iaVistos[host] = [...v, ds]; const k = Object.keys(datos.iaVistos); if (k.length > 2000) delete datos.iaVistos[k[0]]; almacen.guardar(); }
+  if ((d.resourceType === 'script' || d.resourceType === 'subFrame') && (Object.hasOwn(datos.iaVistos, host) ? datos.iaVistos[host] : v).length < 3) return false;
   if (p) p.ia[host] = (p.ia[host] || 0) + 1;
-  if (esPrivada && !aj().iaPrivada) return;
-  const l = almacen.datos.ia; if (!Object.hasOwn(l, host) && Object.keys(l).length >= 500) return;
-  l[host] = (Object.hasOwn(l, host) ? l[host] : 0) + 1; almacen.guardar();
+  const l = datos.iaBloqueados, nuevo = !Object.hasOwn(l, host);
+  if (guarda && (!nuevo || Object.keys(l).length < 500)) { l[host] = (nuevo ? 0 : l[host]) + 1; almacen.guardar(); }
+  if (p && nuevo && !avisadosIA.has(host)) { avisadosIA.add(host); avisarIA(p, host); }
+  return true;
 }
+// Un aviso por servidor, la primera vez. Se cierra solo y nunca tapa el de guardar contraseña.
+function avisarIA(p, host) {
+  const a = p.aviso; if (a && !a.ia) return;
+  const hosts = [...(a?.ia || []), host], texto = `Sitio de rastreo bloqueado por la IA de Fénix: ${hosts[0]}${hosts.length > 1 ? ` y ${hosts.length - 1} más` : ''}`;
+  clearTimeout(a?.reloj);
+  ponerAviso(p, { ia: hosts, texto, botonSi: 'Entendido', botonNunca: 'Permitir', si: () => {}, nunca: () => { for (const h of hosts) permitirIA(h); if (!p.wc.isDestroyed()) p.wc.reload(); } });
+  const mio = p.aviso; mio.reloj = setTimeout(() => { if (p.aviso === mio) ponerAviso(p, null); }, 8000); mio.cerrar = () => clearTimeout(mio.reloj);
+}
+function permitirIA(h) { const x = almacen.datos; if (!x.iaPermitidos.includes(h)) x.iaPermitidos.push(h); delete x.iaBloqueados[h]; delete x.iaVistos[h]; almacen.guardar(); }
 // Hora e idioma del país de la VPN, si está conectada y la opción encendida.
 const disfraz = () => (aj().antidetect && aj().hora && vpn.estado.fase === 'conectada' && vpn.estado.zona ? { zona: vpn.estado.zona, idioma: vpn.estado.idioma } : null);
 function prepararSesion(ses, esPrivada) {
@@ -66,9 +82,9 @@ function prepararSesion(ses, esPrivada) {
     if (aj().limpiar && d.method === 'GET' && /^(main|sub)Frame$/.test(d.resourceType)) { const u = antid.limpiar(d.url); if (u) return ok({ redirectURL: u }); }
     if (d.resourceType === 'mainFrame' && d.webContentsId) destinos.set(d.webContentsId, d.url);
     if (aj().bloqueador && d.resourceType !== 'mainFrame') {
-      const p = pestanas.find((x) => x.wc.id === d.webContentsId), s = sitioDe(d, p), libre = permitido(s, esPrivada), e = !libre && antid.rastreador(d.url, s, aj().aprender ? almacen.datos.aprendidos : {});
+      const p = pestanas.find((x) => x.wc.id === d.webContentsId), s = sitioDe(d, p), libre = permitido(s, esPrivada);
+      const e = !libre && (antid.rastreador(d.url, s, aj().aprender ? almacen.datos.aprendidos : {}) || (aj().ia && bloqueaIA(d, s, p, esPrivada) && `IA: ${sitio(d.url)}`));
       if (e) { bloqueados++; if (p) { p.bloqueados++; p.empresas[e] = (p.empresas[e] || 0) + 1; avisar(); } return ok({ cancel: true }); }
-      if (!libre && aj().ia) opinarIA(d, s, p, esPrivada);
       if (aj().aprender && !esPrivada && s && antid.aprender(d.url, s, almacen.datos)) almacen.guardar();
     }
     ok({});
@@ -272,7 +288,7 @@ function avisar() {
       activa: activa?.id, url, cargando: !!activa?.cargando, privada: !!activa?.privada,
       atras: !!activa?.wc.navigationHistory.canGoBack(), adelante: !!activa?.wc.navigationHistory.canGoForward(),
       favorita: almacen.datos.favoritos.some((f) => f.url === url), marcable: /^https?:/.test(url), bloqueados: activa?.bloqueados || 0, permitido: !!activa && /^https?:/.test(url) && aj().bloqueador && permitido(sitio(url), activa.privada),
-      vpn: vpn.estado, antidetect: aj().antidetect, aviso: ((a) => a && { id: a.id, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
+      vpn: vpn.estado, antidetect: aj().antidetect, aviso: ((a) => a && { id: a.id, ia: !!a.ia, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
       bajando: descargas.filter((d) => d.item).length,
     });
     win.setTitle(`${activa?.titulo || 'Nueva pestaña'} - Navegador Fénix`);
@@ -381,12 +397,12 @@ const ACC = {
     ajustes: aj(), buscadores: Object.entries(BUSCADORES).map(([id, [n]]) => ({ id, nombre: n })), favoritos: almacen.datos.favoritos, vpn: vpn.estado, bloqueados,
     ...((v) => ({ elegido: v.elegido, servidores: v.lista.map(({ clave, texto, ...c }) => ({ ...c, tieneClave: !!clave })) }))(almacen.leerVpn()),
     aprendidos: Object.keys(almacen.datos.aprendidos), dominios: antid.totalDominios, pagina: ultimaWeb && { sitio: sitio(ultimaWeb.wc.getURL()), empresas: Object.entries(ultimaWeb.empresas).sort((a, b) => b[1] - a[1]), ia: Object.keys(ultimaWeb.ia), permitido: permitido(sitio(ultimaWeb.wc.getURL()), ultimaWeb.privada) },
-    permitidos: almacen.datos.sitiosPermitidos, ia: Object.entries(almacen.datos.ia).sort((a, b) => b[1] - a[1]),
+    permitidos: almacen.datos.sitiosPermitidos, ia: Object.entries(almacen.datos.iaBloqueados).sort((a, b) => b[1] - a[1]), iaPermitidos: almacen.datos.iaPermitidos,
     cifrable: almacen.cifrable(), actualizacion: act.estado,
     version: app.getVersion(), mac: MAC, chromium: process.versions.chrome, electron: process.versions.electron,
   }),
   historial: (q) => { const t = String(q || '').toLowerCase(); return almacen.datos.historial.filter((h) => !t || (h.url + h.titulo).toLowerCase().includes(t)).slice(0, 300); },
-  borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) { almacen.datos.observados = {}; almacen.datos.ia = {}; } almacen.guardar(); },
+  borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) { almacen.datos.observados = {}; almacen.datos.iaBloqueados = {}; almacen.datos.iaVistos = {}; } almacen.guardar(); },
   borrarFavorito: (url) => { almacen.datos.favoritos = almacen.datos.favoritos.filter((f) => f.url !== url); almacen.guardar(); avisar(); },
   ajuste: async ({ clave, valor }) => {
     if (clave === 'buscador' ? !BUSCADORES[valor] : !['bloqueador', 'antidetect', 'killSwitch', 'vpnAlIniciar', 'hora', 'aprender', 'limpiar', 'cookiesTerceros', 'guardarClaves', 'restaurar', 'animar', 'ia', 'iaPrivada'].includes(clave) || typeof valor !== 'boolean') return;
@@ -426,10 +442,12 @@ const ACC = {
   olvidarRastreador: (d) => { delete almacen.datos.aprendidos[d]; if (!almacen.datos.noAprender.includes(d)) almacen.datos.noAprender.push(d); almacen.guardar(); },
   permitirSitio: (si) => { if (ultimaWeb) permitirSitio(ultimaWeb, si === true); },
   bloquearSitio: (d) => bloquearSitio(String(d)),
-  iaCopiar: () => clipboard.writeText('IA de Fénix ' + app.getVersion() + ', servidores que habría bloqueado:\n' + Object.entries(almacen.datos.ia).sort((a, b) => b[1] - a[1]).map(([h, n]) => h + ' ' + n).join('\n')),
-  iaBorrar: () => { almacen.datos.ia = {}; almacen.guardar(); },
+  iaCopiar: () => clipboard.writeText('IA de Fénix ' + app.getVersion() + ', servidores bloqueados:\n' + Object.entries(almacen.datos.iaBloqueados).sort((a, b) => b[1] - a[1]).map(([h, n]) => h + ' ' + n).join('\n')),
+  iaBorrar: () => { almacen.datos.iaBloqueados = {}; almacen.datos.iaVistos = {}; avisadosIA.clear(); almacen.guardar(); },
+  iaPermitir: (h) => permitirIA(String(h)),
+  iaQuitar: (h) => { almacen.datos.iaPermitidos = almacen.datos.iaPermitidos.filter((x) => x !== h); almacen.guardar(); },
   vpnDesconectar: () => vpn.desconectar(),
-  borrarDatos: async () => { almacen.datos.historial = []; almacen.datos.observados = {}; almacen.datos.ia = {}; almacen.guardar(); await normal.clearCache(); await normal.clearStorageData(); await normal.clearAuthCache(); permisos.clear(); },
+  borrarDatos: async () => { almacen.datos.historial = []; almacen.datos.observados = {}; almacen.datos.iaBloqueados = {}; almacen.datos.iaVistos = {}; almacen.guardar(); await normal.clearCache(); await normal.clearStorageData(); await normal.clearAuthCache(); permisos.clear(); },
   nuevaIdentidad: async () => {
     secreto = crypto.randomBytes(32); permisos.clear();
     for (const s of [normal, privada]) { await s.clearStorageData(); await s.clearCache(); await s.clearAuthCache(); await s.closeAllConnections(); }

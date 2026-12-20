@@ -15,7 +15,7 @@ class Puente(private val nav: Navegador) {
     when (a) {
       "datos" -> ok(datos())
       "historial" -> { val t = (d as? String).orEmpty().lowercase(); ok(JSONArray(j.getJSONArray("historial").objetos().asSequence().filter { t.isEmpty() || (it.optString("url") + it.optString("titulo")).lowercase().contains(t) }.take(300).toList())) }
-      "borrarHistorial" -> { synchronized(Datos) { if (o.has("url")) j.put("historial", JSONArray(j.getJSONArray("historial").objetos().filter { !(it.getString("url") == o.getString("url") && it.getLong("fecha") == o.getLong("fecha")) })) else { j.put("historial", JSONArray()); j.put("observados", JSONObject()); j.put("ia", JSONObject()) } }; Datos.guardar(); ok(null) }
+      "borrarHistorial" -> { synchronized(Datos) { if (o.has("url")) j.put("historial", JSONArray(j.getJSONArray("historial").objetos().filter { !(it.getString("url") == o.getString("url") && it.getLong("fecha") == o.getLong("fecha")) })) else { j.put("historial", JSONArray()); j.put("observados", JSONObject()); j.put("iaBloqueados", JSONObject()); j.put("iaVistos", JSONObject()) } }; Datos.guardar(); ok(null) }
       "borrarFavorito" -> { nav.quitarFavorito(d as String); ok(null) }
       "ajuste" -> { ajuste(o.getString("clave"), o.get("valor")); ok(null) }
       "buscar" -> { nav.ir(d as String); ok(null) }
@@ -39,9 +39,11 @@ class Puente(private val nav: Navegador) {
       "olvidarRastreador" -> { synchronized(Datos) { j.getJSONObject("aprendidos").remove(d as String); j.getJSONArray("noAprender").put(d) }; Datos.guardar(); ok(null) }
       "permitirSitio" -> { nav.ultimaWeb?.let { nav.permitirSitio(it, d == true) }; ok(null) }
       "bloquearSitio" -> { nav.bloquearSitio(d as String); ok(null) }
-      "iaCopiar" -> { nav.copiar("IA de Fénix ${BuildConfig.VERSION_NAME} (Android), servidores que habría bloqueado:\n" + Bloqueador.anotadosIA().joinToString("\n") { "${it.first} ${it.second}" }); ok(null) }
-      "iaBorrar" -> { synchronized(Datos) { j.put("ia", JSONObject()) }; Datos.guardar(); ok(null) }
-      "borrarDatos" -> { synchronized(Datos) { j.put("historial", JSONArray()); j.put("observados", JSONObject()); j.put("ia", JSONObject()) }; Datos.guardar(); nav.borrarWeb(); ok(null) }
+      "iaCopiar" -> { nav.copiar("IA de Fénix ${BuildConfig.VERSION_NAME} (Android), servidores bloqueados:\n" + Bloqueador.bloqueadosIA().joinToString("\n") { "${it.first} ${it.second}" }); ok(null) }
+      "iaBorrar" -> { Bloqueador.borrarIA(); nav.avisadosIA.clear(); ok(null) }
+      "iaPermitir" -> { Bloqueador.permitirIA(d as String); ok(null) }
+      "iaQuitar" -> { Bloqueador.vigilarIA(d as String); ok(null) }
+      "borrarDatos" -> { synchronized(Datos) { j.put("historial", JSONArray()); j.put("observados", JSONObject()); j.put("iaBloqueados", JSONObject()); j.put("iaVistos", JSONObject()) }; Datos.guardar(); nav.borrarWeb(); ok(null) }
       "nuevaIdentidad" -> { Datos.secreto = Datos.nuevoSecreto(); nav.borrarWeb(); nav.reproteger(true); ok(null) }
       "buscarActualizacion" -> { Actualizador.buscar(true); ok(null) }
       "instalarActualizacion" -> { Actualizador.instalar(); ok(null) }
@@ -73,7 +75,7 @@ class Puente(private val nav: Navegador) {
       .put("servidores", JSONArray(v.getJSONArray("lista").objetos().map { s -> JSONObject(s.toString()).put("tieneClave", s.optString("clave").isNotEmpty()).apply { remove("clave"); remove("texto") } }))
       .put("aprendidos", JSONArray(Datos.json.getJSONObject("aprendidos").keys().asSequence().toList())).put("dominios", Bloqueador.total)
       .put("pagina", if (u == null) JSONObject.NULL else JSONObject().put("sitio", Bloqueador.host(u.url)).put("permitido", u.permitida).put("ia", JSONArray(synchronized(u.ia) { u.ia.toList() })).put("empresas", JSONArray(synchronized(u.empresas) { u.empresas.toList() }.sortedByDescending { it.second }.map { JSONArray(listOf(it.first, it.second)) })))
-      .put("permitidos", JSONArray(Datos.json.getJSONArray("sitiosPermitidos").textos())).put("ia", JSONArray(Bloqueador.anotadosIA().map { JSONArray(listOf(it.first, it.second)) }))
+      .put("iaPermitidos", JSONArray(Datos.json.getJSONArray("iaPermitidos").textos())).put("permitidos", JSONArray(Datos.json.getJSONArray("sitiosPermitidos").textos())).put("ia", JSONArray(Bloqueador.bloqueadosIA().map { JSONArray(listOf(it.first, it.second)) }))
       .put("cifrable", true).put("actualizacion", Actualizador.json()).put("version", BuildConfig.VERSION_NAME).put("chromium", nav.chromium).put("electron", "")
   }
   companion object { val INTERRUPTORES = setOf("bloqueador", "antidetect", "killSwitch", "vpnAlIniciar", "hora", "aprender", "limpiar", "cookiesTerceros", "guardarClaves", "restaurar", "animar", "ia", "iaPrivada") }

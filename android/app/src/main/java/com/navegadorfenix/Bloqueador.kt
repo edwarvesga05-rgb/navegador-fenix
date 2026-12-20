@@ -43,9 +43,29 @@ object Bloqueador {
     if (privada) permitidosPrivados.add(x) else { synchronized(Datos) { Datos.json.getJSONArray("sitiosPermitidos").let { if (x !in it.textos()) it.put(x) } }; Datos.guardar() }
   }
   fun bloquear(x: String) { permitidosPrivados.remove(x); synchronized(Datos) { Datos.json.put("sitiosPermitidos", JSONArray(Datos.json.getJSONArray("sitiosPermitidos").textos().filter { it != x })) }; Datos.guardar() }
-  /** La IA está a prueba: anota qué servidores bloquearía, sin guardar en qué web los vio. */
-  fun anotarIA(host: String) { synchronized(Datos) { val l = Datos.json.getJSONObject("ia"); if (!l.has(host) && l.length() >= 500) return; l.put(host, l.optInt(host) + 1) }; Datos.guardar() }
-  fun anotadosIA(): List<Pair<String, Int>> = synchronized(Datos) { val l = Datos.json.getJSONObject("ia"); l.keys().asSequence().map { it to l.getInt(it) }.toList() }.sortedByDescending { it.second }
+  /**
+   * Decide si se corta algo que la IA reconoce como rastreo. Imágenes invisibles y envíos de datos, al momento; lo demás
+   * (puede ser un programa que la página necesita) solo tras sospechar del mismo servidor en 3 sitios distintos.
+   * Devuelve null si no se corta; si se corta, si es la primera vez que se ve ese servidor.
+   */
+  fun cortarIA(host: String, sitio: String, delicado: Boolean, guarda: Boolean): Boolean? {
+    val ds = dominio(sitio); var cambio = false
+    val r = synchronized(Datos) {
+      if (host in Datos.json.getJSONArray("iaPermitidos").textos()) return null
+      val vistos = Datos.json.getJSONObject("iaVistos"); val l = vistos.optJSONArray(host) ?: JSONArray(); val v = l.textos()
+      if (guarda && v.size < 3 && ds !in v) { if (vistos.length() >= 2000) vistos.remove(vistos.keys().next()); vistos.put(host, l.put(ds)); cambio = true }
+      if (delicado && l.length() < 3) null else {
+        val b = Datos.json.getJSONObject("iaBloqueados"); val nuevo = !b.has(host)
+        if (guarda && (!nuevo || b.length() < 500)) { b.put(host, b.optInt(host) + 1); cambio = true }
+        nuevo
+      }
+    }
+    if (cambio) Datos.guardar(); return r
+  }
+  fun permitirIA(h: String) { synchronized(Datos) { Datos.json.getJSONArray("iaPermitidos").let { if (h !in it.textos()) it.put(h) }; Datos.json.getJSONObject("iaBloqueados").remove(h); Datos.json.getJSONObject("iaVistos").remove(h) }; Datos.guardar() }
+  fun vigilarIA(h: String) { synchronized(Datos) { Datos.json.put("iaPermitidos", JSONArray(Datos.json.getJSONArray("iaPermitidos").textos().filter { it != h })) }; Datos.guardar() }
+  fun borrarIA() { synchronized(Datos) { Datos.json.put("iaBloqueados", JSONObject()).put("iaVistos", JSONObject()) }; Datos.guardar() }
+  fun bloqueadosIA(): List<Pair<String, Int>> = synchronized(Datos) { val l = Datos.json.getJSONObject("iaBloqueados"); l.keys().asSequence().map { it to l.getInt(it) }.toList() }.sortedByDescending { it.second }
   fun limpiar(url: String): String? {
     val i = url.indexOf('?'); if (i < 0) return null
     val fin = url.indexOf('#', i).let { if (it < 0) url.length else it }; val partes = url.substring(i + 1, fin).split('&')

@@ -44,8 +44,9 @@ object Datos {
       "aprender":true,"limpiar":true,"cookiesTerceros":true,"guardarClaves":true,"restaurar":true,"animar":true,"ia":true,"iaPrivada":false}""")
     val aj = json.optJSONObject("ajustes") ?: JSONObject().also { json.put("ajustes", it) }
     for (k in base.keys()) if (!aj.has(k)) aj.put(k, base.get(k))
-    for (k in listOf("favoritos", "historial", "noAprender", "noGuardar", "sesion", "sitiosPermitidos")) if (json.optJSONArray(k) == null) json.put(k, JSONArray())
-    for (k in listOf("aprendidos", "observados", "ia")) if (json.optJSONObject(k) == null) json.put(k, JSONObject())
+    for (k in listOf("favoritos", "historial", "noAprender", "noGuardar", "sesion", "sitiosPermitidos", "iaPermitidos")) if (json.optJSONArray(k) == null) json.put(k, JSONArray())
+    json.remove("ia") // notas de cuando la IA solo avisaba
+    for (k in listOf("aprendidos", "observados", "iaBloqueados", "iaVistos")) if (json.optJSONObject(k) == null) json.put(k, JSONObject())
   }
 
   private var pendiente = false

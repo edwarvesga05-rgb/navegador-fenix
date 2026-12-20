@@ -60,6 +60,8 @@ object IA {
     if (tipo == "image" && imagen.containsMatchIn(ruta) && url.length - ruta.length < 60) return false
     return probabilidad(url, host, tipo, metodo, enMarco) > if (tipo == "script" || tipo == "subFrame") .97 else .9
   }
+  /** Lo que podría ser un programa o un marco de la página: todo menos imágenes y envíos de datos. */
+  fun delicado(r: WebResourceRequest): Boolean = r.method == "GET" && !r.requestHeaders.orEmpty().entries.find { it.key.equals("Accept", true) }?.value.orEmpty().startsWith("image/")
   /** Android no dice de qué tipo es cada petición: se deduce de sus cabeceras. Si no está claro, la IA no opina. */
   fun rastrea(url: String, host: String, sitio: String, r: WebResourceRequest): Boolean {
     val cab = r.requestHeaders.orEmpty(); fun h(n: String) = cab.entries.find { it.key.equals(n, true) }?.value.orEmpty()

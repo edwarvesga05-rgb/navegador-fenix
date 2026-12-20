@@ -26,7 +26,7 @@ fenix.alEstado((s) => {
   $('bloqueados').textContent = s.permitido ? 'Sin bloqueo aquí' : s.bloqueados ? `${s.bloqueados} ${s.bloqueados === 1 ? "bloqueado" : "bloqueados"}` : '';
   const a = s.aviso; $('aviso').hidden = !a;
   if (a && a.id !== Number($('aviso').dataset.id)) {
-    $('aviso').dataset.id = a.id; $('av-texto').textContent = $('av-texto').title = a.texto; $('av-si').textContent = a.botonSi; $('av-no').textContent = a.botonNo; $('av-nunca').textContent = a.botonNunca || ''; $('av-nunca').hidden = !a.botonNunca;
+    $('aviso').dataset.id = a.id; $('av-logo').hidden = !a.ia; $('aviso').classList.toggle('ia', a.ia); $('av-texto').textContent = $('av-texto').title = a.texto; $('av-si').textContent = a.botonSi; $('av-no').textContent = a.botonNo || ''; $('av-no').hidden = !a.botonNo; $('av-nunca').textContent = a.botonNunca || ''; $('av-nunca').hidden = !a.botonNunca;
     for (const i of ['av-usuario', 'av-clave']) { $(i).hidden = !a.campos; $(i).value = ''; } if (a.campos) $('av-usuario').focus();
   }
   $('b-clave').style.display = s.claves ? '' : 'none'; $('b-menu').classList.toggle('si', s.actualizar);
