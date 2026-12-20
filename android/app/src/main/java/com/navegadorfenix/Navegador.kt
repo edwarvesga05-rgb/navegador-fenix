@@ -230,7 +230,7 @@ class Navegador : Activity() {
     bAtras.activar(a.puedeAtras); bAdelante.activar(a.puedeAdelante)
     bHuella.tinte(if (Datos.aj("antidetect")) VERDE else SUAVE)
     val v = Vpn.estado; bVpn.tinte(when (v.fase) { "conectada" -> VERDE; "conectando" -> BRASA; "error" -> ROJO; else -> SUAVE })
-    (bVpn.getChildAt(1) as TextView).text = when (v.fase) { "conectada" -> "VPN ${v.pais}"; "conectando" -> "Conectando"; "error" -> "Bloqueado"; else -> "VPN" }
+    (bVpn.getChildAt(1) as TextView).text = when (v.fase) { "conectada" -> "VPN ${bandera(v.pais).ifEmpty { v.pais }}".trim(); "conectando" -> "Conectando"; "error" -> "Bloqueado"; else -> "VPN" }
     pintarProgreso(a); pintarAviso()
   }
   private fun crearPestana() = fila().apply {
@@ -298,6 +298,8 @@ class Navegador : Activity() {
   fun avisarPaginas(q: String) = pestanas.forEach { if (it.viva) it.avisarPagina(q) }
 
   // ---------- Licencia ----------
+  /** La bandera con las letras: Android ya trae las banderas dibujadas en su letra. */
+  fun bandera(c: String) = if (Regex("[A-Za-z]{2}").matches(c)) "${c.uppercase()} " + c.uppercase().map { String(Character.toChars(0x1F1E6 + (it - 'A'))) }.joinToString("") else ""
   private fun cambioLicencia() {
     avisarPaginas("licencia")
     if (Licencia.valida) pestanas.find { it.interna == "licencia" }?.abrirInterna("inicio") else { if (Vpn.activa) Vpn.desconectar(); abrirInterna("licencia") }
