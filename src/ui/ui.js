@@ -35,8 +35,12 @@ fenix.alEstado((s) => {
   const v = s.vpn, b = $('b-vpn');
   b.className = 'con ' + ({ conectada: 'si', conectando: 'espera', error: 'mal' }[v.fase] || '');
   b.children[1].textContent = { conectada: 'VPN ' + (v.pais || 'activa'), conectando: 'Conectando…', error: 'VPN: bloqueado' }[v.fase] || 'VPN';
-  b.title = { conectada: 'VPN Fénix conectada: ' + v.ip, conectando: 'VPN Fénix conectando', error: 'VPN Fénix: ' + v.mensaje }[v.fase] || 'VPN Fénix apagada';
+  const cod = v.fase === 'conectada' && /^[A-Z]{2}$/i.test(v.pais || '') ? v.pais.toUpperCase() : '', ban = $('bandera');
+  if (ban.dataset.pais !== cod) { ban.dataset.pais = cod; ban.hidden = true; if (cod) ban.src = `banderas/${cod}.svg`; else ban.removeAttribute('src'); }
+  b.title = { conectada: `VPN Fénix conectada${cod ? ' en ' + nombrePais(cod) : ''}: ` + v.ip, conectando: 'VPN Fénix conectando', error: 'VPN Fénix: ' + v.mensaje }[v.fase] || 'VPN Fénix apagada';
 });
+$('bandera').onload = (ev) => { ev.target.hidden = false; }; $('bandera').onerror = (ev) => { ev.target.hidden = true; };
+const paises = new Intl.DisplayNames(['es'], { type: 'region' }), nombrePais = (c) => { try { return paises.of(c) || c; } catch { return c; } };
 function crearPestana(id) {
   const n = document.createElement('div'); n.setAttribute('role', 'tab'); n.draggable = true;
   const im = document.createElement('img'), t = document.createElement('span'), x = document.createElement('button');
