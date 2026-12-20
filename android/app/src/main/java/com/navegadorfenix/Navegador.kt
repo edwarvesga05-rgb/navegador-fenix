@@ -208,8 +208,9 @@ class Navegador : Activity() {
     while (tira.childCount > pestanas.size) tira.removeViewAt(tira.childCount - 1)
     pestanas.forEachIndexed { i, p ->
       val v = tira.getChildAt(i) as LinearLayout? ?: crearPestana().also { tira.addView(it, dp(168), -1) }
+      dp(if (p.privada) 216 else 168).let { w -> if (v.layoutParams.width != w) v.layoutParams = v.layoutParams.apply { width = w } }
       val si = p === a; val c = if (si) TINTA else if (p.privada) 0xFFCDBCF0.toInt() else CLARO
-      val t = if (p.interna != null) Pestana.PAGINAS[p.interna].orEmpty() else p.titulo.ifEmpty { p.visible.ifEmpty { "Nueva pestaña" } }
+      val t = if (p.privada && (p.interna == "inicio" || p.interna == null && p.titulo.isEmpty() && p.visible.isEmpty())) "Nueva Pestaña Privada" else if (p.interna != null) Pestana.PAGINAS[p.interna].orEmpty() else p.titulo.ifEmpty { p.visible.ifEmpty { "Nueva pestaña" } }
       v.background = GradientDrawable().apply { setColor(if (si) ceniza else Color.TRANSPARENT); val r = dp(9).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
       (v.getChildAt(0) as ImageView).apply { if (p.icono != null) setImageBitmap(p.icono) else setImageResource(R.drawable.ave); alpha = if (p.cargando) .5f else 1f }
       (v.getChildAt(1) as TextView).apply { text = t; setTextColor(c) }

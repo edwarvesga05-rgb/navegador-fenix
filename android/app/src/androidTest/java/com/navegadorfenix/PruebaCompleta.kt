@@ -127,7 +127,7 @@ class PruebaCompleta {
       ver("privada con su huella", js(HUELLA) != h1); ui { nav.cerrar(nav.activa!!) }; Thread.sleep(500); ui { nav.nueva(true) }; ir("$A/p2"); ver("otra sesión privada empieza limpia", "cookie" !in pedidos.last { it.first.endsWith("/p2") }.second); ui { nav.cerrar(nav.activa!!) }
       fun ajuste(v: Boolean) = synchronized(Datos) { Datos.json.getJSONObject("ajustes").put("iaPrivada", v) }
       fun notas() = synchronized(Datos) { Datos.json.getJSONObject("iaBloqueados").length() }
-      Bloqueador.borrarIA(); ui { nav.nueva(true) }; ir("$A/conia"); Thread.sleep(800); ver("privada: la IA bloquea sin recordar", ui { nav.activa!!.ia.isNotEmpty() } && notas() == 0)
+      Bloqueador.borrarIA(); ui { nav.nueva(true) }; ver("nombre de la pestaña privada", hasta { ui { nav.window.decorView.let { d -> ArrayList<android.view.View>().also { d.findViewsWithText(it, "Nueva Pestaña Privada", android.view.View.FIND_VIEWS_WITH_TEXT) }.isNotEmpty() } } }); captura("9-privada"); ir("$A/conia"); Thread.sleep(800); ver("privada: la IA bloquea sin recordar", ui { nav.activa!!.ia.isNotEmpty() } && notas() == 0)
       ajuste(true); ir("$A/conia"); ui { nav.activa!!.recargar() }; ver("privada: la IA recuerda si se enciende", hasta { notas() > 0 }); ajuste(false); Bloqueador.borrarIA(); ui { nav.cerrar(nav.activa!!) }
     } else ver("pestañas privadas disponibles", false, nav.chromium)
 
