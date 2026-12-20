@@ -26,7 +26,10 @@ const interna = (u) => /^fenix:/i.test(u || '');
 
 // ---------- Sesiones ----------
 // Sitio de la pestaña que hace la petición.
-const sitioDe = (d, p = pestanas.find((x) => x.wc.id === d.webContentsId)) => sitio(p ? p.wc.getURL() : d.referrer);
+// Una pestaña recién abierta puede pedir rastreadores antes de que Electron diga en qué web está: se usa la web que iba a abrir.
+const destinos = new Map();
+const marcoDe = (d) => { try { return sitio(d.frame?.top?.url || ''); } catch { return ''; } };
+const sitioDe = (d, p = pestanas.find((x) => x.wc.id === d.webContentsId)) => (p && sitio(p.wc.getURL())) || marcoDe(d) || sitio(destinos.get(d.webContentsId) || '') || sitio(d.referrer || '');
 const ajena = (d) => { if (!aj().cookiesTerceros || d.resourceType === 'mainFrame') return false; const s = sitioDe(d); return !!s && !interna(d.url) && antid.principal(s) !== antid.principal(sitio(d.url)); };
 // Sitios donde el usuario apagó el bloqueo. Los de pestañas privadas solo viven en memoria.
 const permitidosPrivados = new Set();
@@ -61,6 +64,7 @@ function prepararSesion(ses, esPrivada) {
     if (!/^(https?|wss?):/.test(d.url)) return ok({});
     if (!licencia.valida()) return ok({ cancel: true }); // sin licencia no se navega
     if (aj().limpiar && d.method === 'GET' && /^(main|sub)Frame$/.test(d.resourceType)) { const u = antid.limpiar(d.url); if (u) return ok({ redirectURL: u }); }
+    if (d.resourceType === 'mainFrame' && d.webContentsId) destinos.set(d.webContentsId, d.url);
     if (aj().bloqueador && d.resourceType !== 'mainFrame') {
       const p = pestanas.find((x) => x.wc.id === d.webContentsId), s = sitioDe(d, p), libre = permitido(s, esPrivada), e = !libre && antid.rastreador(d.url, s, aj().aprender ? almacen.datos.aprendidos : {});
       if (e) { bloqueados++; if (p) { p.bloqueados++; p.empresas[e] = (p.empresas[e] || 0) + 1; avisar(); } return ok({ cancel: true }); }
@@ -160,7 +164,7 @@ function abrir(url = 'fenix://inicio/', { esPrivada = false, segundoPlano = fals
   wc.on('found-in-page', (_e, r) => enviar('encontrado', { n: r.activeMatchOrdinal, total: r.matches }));
   wc.on('zoom-changed', (_e, dir) => zoom(dir === 'in' ? 0.5 : -0.5));
   wc.on('context-menu', (_e, m) => menuContexto(p, m));
-  wc.on('destroyed', () => quitar(p));
+  const idWc = wc.id; wc.on('destroyed', () => { destinos.delete(idWc); quitar(p); });
   if (url) wc.loadURL(url).catch(() => {});
   if (!segundoPlano || !activa) activar(p); else avisar();
   return p;
