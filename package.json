@@ -1,6 +1,6 @@
 {
   "name": "navegador-fenix",
-  "version": "0.5.3",
+  "version": "0.5.4",
   "description": "Navegador Fénix: navegador sobre Chromium con VPN y protección contra huella digital",
   "main": "src/main.js",
   "scripts": {
