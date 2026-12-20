@@ -138,13 +138,15 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
   private val vacia get() = WebResourceResponse("text/plain", "utf-8", 403, "Bloqueado", mapOf("Access-Control-Allow-Origin" to "*"), ByteArrayInputStream(ByteArray(0)))
 
   inner class Cliente : WebViewClient() {
+    /** La web que va a abrir: una pestaña nueva pide cosas antes de que Android diga en cuál está. */
+    @Volatile private var destino = ""
     override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse? {
       val u = r.url.toString()
       if (r.url.host?.endsWith(INTERNO) == true) return servir(r)
       if (!Licencia.valida) { if (r.isForMainFrame) principal.postDelayed({ if (viva && !Licencia.valida && interna != "licencia") abrirInterna("licencia") }, 300); return if (r.isForMainFrame) WebResourceResponse(null, null, 204, "Nada", emptyMap(), null) else vacia }
-      if (r.isForMainFrame) { synchronized(empresas) { empresas.clear() }; ia.clear() } // aquí y no en onPageStarted, que puede llegar después de los primeros bloqueos
+      if (r.isForMainFrame) { synchronized(empresas) { empresas.clear() }; ia.clear(); destino = u } // aquí y no en onPageStarted, que puede llegar después de los primeros bloqueos
       if (r.isForMainFrame || !(u.startsWith("http:") || u.startsWith("https:"))) return null
-      val sitio = Bloqueador.host(url); val libre = Datos.aj("bloqueador") && Bloqueador.permitido(sitio, privada)
+      val sitio = Bloqueador.host(if (url.startsWith("http")) url else destino); val libre = Datos.aj("bloqueador") && Bloqueador.permitido(sitio, privada)
       if (Datos.aj("bloqueador") && !libre) Bloqueador.rastreador(u, sitio)?.let { e -> synchronized(empresas) { empresas[e] = (empresas[e] ?: 0) + 1 }; nav.bloqueadosSesion++; enPrincipal { nav.pintarPronto() }; return vacia }
       if (Datos.aj("bloqueador") && !libre && Datos.aj("ia")) try { val h = Bloqueador.host(u); if (IA.rastrea(u, h, sitio, r)) { ia.add(h); if (!privada || Datos.aj("iaPrivada")) Bloqueador.anotarIA(h) } } catch (e: Exception) {}
       if (Datos.aj("aprender") && !privada) Bloqueador.aprender(u, sitio)

@@ -65,6 +65,7 @@ object IA {
     val cab = r.requestHeaders.orEmpty(); fun h(n: String) = cab.entries.find { it.key.equals(n, true) }?.value.orEmpty()
     val acepta = h("Accept"); val fin = r.url.path.orEmpty().lowercase()
     val tipo = when { "text/html" in acepta -> "subFrame"; acepta.startsWith("image/") -> "image"; acepta.startsWith("text/css") || Regex("\\.(css|woff2?|ttf|mp4|webm|mp3|m3u8|ts)$").containsMatchIn(fin) -> return false; fin.endsWith(".js") -> "script"; else -> "xhr" }
-    val ref = Bloqueador.host(h("Referer")); return rastrea(url, host, sitio, tipo, r.method, ref.isNotEmpty() && Bloqueador.dominio(ref) != Bloqueador.dominio(sitio))
+    val ref = Bloqueador.host(h("Referer")); if (ref.isNotEmpty() && Bloqueador.dominio(ref) == Bloqueador.dominio(host)) return false // aviso que la web anterior manda al salir
+    return rastrea(url, host, sitio, tipo, r.method, ref.isNotEmpty() && Bloqueador.dominio(ref) != Bloqueador.dominio(sitio))
   }
 }

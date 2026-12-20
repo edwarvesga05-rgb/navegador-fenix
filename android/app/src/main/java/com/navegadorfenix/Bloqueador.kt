@@ -10,6 +10,8 @@ object Bloqueador {
   private val empresas: Map<String, String> by lazy { JSONObject(activo("datos/empresas.json")).let { j -> j.keys().asSequence().associateWith { j.getString(it) } } }
   /** Lista ampliada con EasyList y EasyPrivacy (ver su encabezado). */
   private val lista: Set<String> by lazy { Datos.app.assets.open("datos/lista.txt").bufferedReader().useLines { l -> l.filterTo(HashSet(120000)) { it.isNotEmpty() && it[0] != '#' } } }
+  private val pixel = Regex("^https?://[^/]+/tr(?:[/?#]|$)", RegexOption.IGNORE_CASE)
+  private val deMicrosoft = Regex("(^|\\.)(microsoft|office|office365|live|outlook|sharepoint|microsoftonline|msn|bing|xbox|windows|azure|skype|visualstudio|onedrive)\\.com$|(^|\\.)cloud\\.microsoft$")
   private val sinGtm = setOf("computrabajo.com") // webs incompletas sin el gestor de etiquetas de Google
   private val d by lazy { JSONObject(activo("datos/antideteck.json")) }
   private val segundo by lazy { d.getJSONArray("segundoNivel").textos().toSet() }
@@ -27,6 +29,8 @@ object Bloqueador {
   /** Empresa que rastrea, o null si la petición es legítima. */
   fun rastreador(url: String, sitio: String): String? {
     val h = host(url); if (h.isEmpty() || sitio.isEmpty() || dominio(h) == dominio(sitio)) return null
+    if ((h == "www.facebook.com" || h == "facebook.com") && pixel.containsMatchIn(url)) return "Meta (Facebook)" // solo el píxel, no el acceso ni los comentarios
+    if (h == "browser.events.data.microsoft.com" && !deMicrosoft.containsMatchIn(sitio)) return "Microsoft"
     if (h == "www.googletagmanager.com" && dominio(sitio) in sinGtm) return null
     var x = h; while ('.' in x) { empresas[x]?.let { return it }; if (x in lista) return x; x = x.substringAfter('.') }
     val p = dominio(h); return if (Datos.aj("aprender") && synchronized(Datos) { Datos.json.getJSONObject("aprendidos").has(p) }) "Aprendido: $p" else null
