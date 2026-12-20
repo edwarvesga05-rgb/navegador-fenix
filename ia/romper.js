@@ -1,7 +1,7 @@
 // Abre webs reales con el bloqueo apagado y encendido y compara lo que se ve. No publica nada.
 const { app, BrowserWindow, session } = require('electron'), B = require('../src/bloqueador'), IA = require('../src/ia');
 const EMP = require('../src/datos/empresas.json');
-const TODAS = 'yahoo.com tiendasjumbo.co elektra.mx elektra.com.mx lacoste.com exito.com carulla.com olimpica.com xataka.com genbeta.com offcorss.com velez.com.co cromantic.com alkosto.com ktronix.com eltiempo.com futbolred.com biobiochile.cl tucarro.com.co metrocuadrado.com fincaraiz.com.co imdb.com reddit.com temu.com shein.com wired.com puma.com avianca.com directvgo.com espn.com.co'.split(' '), PARTE = +process.env.PARTE || 0, S = TODAS.filter((_, i) => i % 8 === PARTE);
+const TODAS = 'claro.com.co claro.com.ar coto.com.ar dexter.com.ar liverpool.com.mx personal.com.ar playstation.com tricot.cl dropcatch.com claro.com.pe claro.com.ec suburbia.com.mx stockcenter.com.ar moov.com.ar rei.com carhartt.com homedepot.ca tienda.claro.com.co'.split(' '), PARTE = +process.env.PARTE || 0, S = TODAS.filter((_, i) => i % 8 === PARTE);
 const espera = (ms) => new Promise((r) => setTimeout(r, ms)), limite = (p, ms) => Promise.race([p.catch(() => null), espera(ms).then(() => null)]);
 app.userAgentFallback = app.userAgentFallback.replace(/ (?:navegador-fenix|Electron)\/\S+/gi, '').replace(/Chrome\/(\d+)\.\S+/, 'Chrome/$1.0.0.0');
 let n = 0;
