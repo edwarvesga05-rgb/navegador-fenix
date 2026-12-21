@@ -10,6 +10,8 @@ const ESENCIAL = /(^|\.)(fingerprint(js)?\.(com|io)|fpjs\.(io|sh|pro)|openfpcdn\
 // En bancos y gobierno la IA no actúa. En las pasarelas de pago sí, pero nunca contra sus propios servidores ni el antifraude.
 const DELICADO = /(banc|bank|bbva|davivienda|nequi|daviplata|colpatria|itau|caja|(^|\.)(bci\.cl|macro\.com\.ar|galicia\.ar|santander\.|scotia|hsbc|nubank|nu\.com|bold\.co|addi\.com)|credit|(^|\.)pse\.|(^|\.)(gov|gob|gub|mil)(\.[a-z]{2})?$)/;
 // Ni las webs principales (www.) ni los servicios que arman contenido visible de tiendas.
+// Pasarelas de pago: la IA solo puede cortar sus avisos de medición (ping e imágenes), nunca el pago ni el antifraude.
+const PASARELA = /(^|\.)(paypal|paypalobjects|stripe|stripecdn|mercadopago|mercadolibre|mlstatic|wompi|payulatam|payu|epayco|placetopay)\.[a-z.]+$/;
 const LOGICA = /^www\.|(^|\.)(assets\.adobedtm\.com|vtex(commercestable)?\.com(\.br)?|myvtex\.com|vtexassets\.com|vnforapps\.com|niubiz\.com\.pe|pusher\.com|pusherapp\.com|zoom\.us|bitmovin\.com|graph\.facebook\.com|syndication\.twimg\.com|dash\.cloudflare\.com|rebuyengine\.com)$|(^|\.)((apis|cse|play|translate|news|scholar|firebase|myaccount|drive|docs|meet|www)\.google\.[a-z.]+|gstatic\.com|googleapis\.com|googleusercontent\.com|gravatar\.com|wp\.com|parastorage\.com|wixstatic\.com|shopify(cdn)?\.com|cloudinary\.com|imgix\.net|scene7\.com|jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com|bootstrapcdn\.com|jquery\.com|fontawesome\.com|typekit\.net|github(usercontent|assets)\.com)$|(^|\.)(duckduckgo|adobedc|adobeioruntime|cnstrc|constructor|pandect|ketchcdn|ketchjs|scarabresearch|sail-personalize|indigitall|attn|reelevant|optimonk|bitespeed|getresponse|bbcl|useinsider|optimizely|visualwebsiteoptimizer|vwo|dynamicyield|abtasty|kameleoon|monetate|richrelevance|nosto|emarsys|bloomreach|exponea|connectif|curalate|croct|algolia|bazaarvoice|yotpo|trustpilot|salesmanago|retailrocket)\.[a-z.]{2,8}$/;
 const IMAGEN = /\.(jpe?g|png|webp|avif|svg|ico)$/i;
 const azar = (s) => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ (s.charCodeAt(i) & 255), 16777619); x >>>= 0; return (x ^ (x >>> 15)) & 8191; };
@@ -43,7 +45,7 @@ const mismaMarca = (a, b) => { const x = marca(a), y = marca(b); return (x.lengt
 // true si la IA está lo bastante segura. Con scripts y marcos exige más, porque bloquearlos por error rompe páginas.
 function rastrea({ url, host, dominio, dominioSitio, tipo, metodo, enMarco, subida }) {
   if (!TIPOS.has(tipo) || dominio === dominioSitio || mismaMarca(dominio, dominioSitio) || ESENCIAL.test(host) || LOGICA.test(host) || DELICADO.test(dominioSitio)) return false;
-  const ruta = url.split('?')[0]; if (PROTEGIDO.test(ruta.slice(0, 160))) return false;
+  const ruta = url.split('?')[0]; if (PROTEGIDO.test(ruta.slice(0, 160)) && !(PASARELA.test(host) && (tipo === 'ping' || tipo === 'image'))) return false; // de las pasarelas, sus avisos de medición sí puede cortarlos
   if (tipo === 'image' && IMAGEN.test(ruta) && url.length - ruta.length < 60) return false; // fotos normales
   return probabilidad(url, host, tipo, metodo, enMarco, subida) > (tipo === 'script' || tipo === 'subFrame' ? .97 : tipo === 'other' ? .95 : .9);
 }
