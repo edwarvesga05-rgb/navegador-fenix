@@ -1,27 +1,23 @@
-# Reúne datos para entrenar la IA contra rastreadores. No publica nada.
-name: Datos para la IA
+# Comprueba que la lista ampliada no rompe webs conocidas. No publica nada.
+name: Prueba de webs reales
 on:
   push:
     branches: [ia]
-    paths: ['ia/recorrer.js', 'ia/sitios.py', 'ia/colombia.txt', '.github/workflows/ia.yml']
+    paths: ['ia/romper.js', '.github/workflows/ia.yml']
 permissions:
   contents: read
 jobs:
-  recorrer:
+  romper:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { parte: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+      matrix: { parte: [0, 1, 2, 3, 4, 5, 6, 7] }
+    env:
+      PARTE: ${{ matrix.parte }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 22 }
       - run: npm ci
-      - run: python3 ia/sitios.py
-      - env: { PARTE: '${{ matrix.parte }}', PARTES: 16 }
-        run: |
-          xvfb-run -a -s "-screen 0 1400x900x24" npx electron --no-sandbox ia/recorrer.js 2>&1 | grep -E "^[0-9]+/|^sitios" | awk 'NR%10==0 || /^sitios/'
-      - name: Datos
-        run: |
-          echo "INICIO"; sed 's/^/D:/' ia/datos.txt; echo "FINAL"
+      - run: xvfb-run -a -s "-screen 0 1400x900x24" npx electron --no-sandbox ia/romper.js 2>/dev/null | grep '^R:'
