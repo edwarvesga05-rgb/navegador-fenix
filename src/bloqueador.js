@@ -12,12 +12,15 @@ function principal(h) {
   const p = h.split('.');
   return p.length <= 2 ? h : p.slice(SEGUNDO.has(p.slice(-2).join('.')) ? -3 : -2).join('.');
 }
+const MEDICION_PAGOS = /^(r\.stripe\.com\/b|q\.stripe\.com\/|melidata\.mercadolibre\.[a-z.]+\/|melidata\.mercadopago\.[a-z.]+\/|api\.mercadolibre\.com\/melidata\/tracks|api\.mercadopago\.com\/(ppcore\/prod|v1\/plugins)|placements\.mercadolibre\.[a-z.]+\/metrics|http2\.mlstatic\.com\/cdn\/ping\.gif|www\.paypal\.com\/xoplatform\/logger|t\.paypal\.com\/|www\.paypalobjects\.com\/[a-z0-9/_-]*\/(pixel|tracking)|[a-z0-9.-]*\.?(wompi\.co|payulatam\.com|payu\.com|epayco\.(co|com)|placetopay\.(com|dev))\/[^?]*(track|analytics|metrics|beacon|telemetry|log(ger)?\b|pixel|collect|events?\b))/i;
 // Webs que salen incompletas sin el gestor de etiquetas de Google.
 const SIN_GTM = new Set(['computrabajo.com']);
 // Devuelve la empresa que rastrea, o null si la petición es legítima.
 function rastreador(url, sitio, aprendidos) {
   const h = host(url);
   if (!h || !sitio || principal(h) === principal(sitio)) return null;
+  // Medición de las pasarelas de pago (no el pago ni su antifraude): pedido de Edwar.
+  if (MEDICION_PAGOS.test(h + new URL(url).pathname)) return 'Medición de pagos';
   if ((h === 'www.facebook.com' || h === 'facebook.com') && /^https?:\/\/[^/]+\/tr(?:[/?#]|$)/i.test(url)) return 'Meta (Facebook)'; // solo el píxel, no el acceso ni los comentarios
   if (h === 'browser.events.data.microsoft.com' && !/(^|\.)(microsoft|office|office365|live|outlook|sharepoint|microsoftonline|msn|bing|xbox|windows|azure|skype|visualstudio|onedrive)\.com$|(^|\.)cloud\.microsoft$/.test(sitio)) return 'Microsoft';
   if (h === 'www.googletagmanager.com' && SIN_GTM.has(principal(sitio))) return null;
