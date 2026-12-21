@@ -8,7 +8,7 @@ abstract class Compartidos : DefaultTask() {
     val o = origen.get().asFile; val d = destino.get().asFile
     d.deleteRecursively(); d.mkdirs()
     File(o, "paginas").copyRecursively(File(d, "paginas")); File(o, "datos").copyRecursively(File(d, "datos"))
-    File(o, "ia.js").copyTo(File(d, "ia.js")) // de aquí salen las expresiones de lo que la IA nunca toca
+    File(o, "ia.js").copyTo(File(d, "ia.js")); File(o, "bloqueador.js").copyTo(File(d, "bloqueador.js")) // de aquí salen reglas compartidas // de aquí salen las expresiones de lo que la IA nunca toca
     val js = File(o, "preload-pagina.js").readText()
     val a = js.indexOf("function huella("); val b = js.indexOf("// Contraseñas: avisa"); val c = js.indexOf("if (location.protocol === 'fenix:'")
     check(a in 1 until b && b < c) { "preload-pagina.js cambió de forma" }
@@ -24,7 +24,7 @@ android {
   compileSdk = 36
   defaultConfig {
     applicationId = "com.navegadorfenix"; minSdk = 26; targetSdk = 36
-    versionCode = 9; versionName = "0.5.6"
+    versionCode = 10; versionName = "0.5.7"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
   signingConfigs {

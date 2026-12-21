@@ -18,6 +18,7 @@ object IA {
   private val fuente by lazy { activo("ia.js").bufferedReader().use { it.readText() } }
   private fun regla(n: String) = Regex("const $n = /(.*)/(i?);").find(fuente)!!.let { Regex(it.groupValues[1], if (it.groupValues[2].isEmpty()) emptySet() else setOf(RegexOption.IGNORE_CASE)) }
   private val protegido by lazy { regla("PROTEGIDO") }
+  private val pasarela by lazy { regla("PASARELA") }
   private val esencial by lazy { regla("ESENCIAL") }
   private val delicado by lazy { regla("DELICADO") }
   private val logica by lazy { regla("LOGICA") }
@@ -56,7 +57,7 @@ object IA {
   fun rastrea(url: String, host: String, sitio: String, tipo: String, metodo: String, enMarco: Boolean): Boolean {
     val dom = Bloqueador.dominio(host); val ds = Bloqueador.dominio(sitio)
     if (host.isEmpty() || ds.isEmpty() || dom == ds || mismaMarca(dom, ds) || esencial.containsMatchIn(host) || logica.containsMatchIn(host) || delicado.containsMatchIn(ds)) return false
-    val ruta = url.substringBefore('?'); if (protegido.containsMatchIn(ruta.take(160))) return false
+    val ruta = url.substringBefore('?'); if (protegido.containsMatchIn(ruta.take(160)) && !(pasarela.containsMatchIn(host) && (tipo == "ping" || tipo == "image"))) return false
     if (tipo == "image" && imagen.containsMatchIn(ruta) && url.length - ruta.length < 60) return false
     return probabilidad(url, host, tipo, metodo, enMarco) > if (tipo == "script" || tipo == "subFrame") .97 else .9
   }
