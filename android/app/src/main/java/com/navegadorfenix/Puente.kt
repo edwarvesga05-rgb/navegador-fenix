@@ -76,7 +76,7 @@ class Puente(private val nav: Navegador) {
       .put("aprendidos", JSONArray(Datos.json.getJSONObject("aprendidos").keys().asSequence().toList())).put("dominios", Bloqueador.total)
       .put("pagina", if (u == null) JSONObject.NULL else JSONObject().put("sitio", Bloqueador.host(u.url)).put("permitido", u.permitida).put("ia", JSONArray(synchronized(u.ia) { u.ia.toList() })).put("empresas", JSONArray(synchronized(u.empresas) { u.empresas.toList() }.sortedByDescending { it.second }.map { JSONArray(listOf(it.first, it.second)) })))
       .put("iaPermitidos", JSONArray(Datos.json.getJSONArray("iaPermitidos").textos())).put("permitidos", JSONArray(Datos.json.getJSONArray("sitiosPermitidos").textos())).put("ia", JSONArray(Bloqueador.bloqueadosIA().map { JSONArray(listOf(it.first, it.second)) }))
-      .put("cifrable", true).put("actualizacion", Actualizador.json()).put("version", BuildConfig.VERSION_NAME).put("chromium", nav.chromium).put("electron", "").put("fugaWebView", androidx.webkit.WebViewCompat.getCurrentWebViewPackage(Datos.app)?.packageName.let { it == null || !(it.startsWith("com.google.android.webview") || it.startsWith("com.android.chrome") || it.startsWith("com.chrome")) })
+      .put("cifrable", true).put("actualizacion", Actualizador.json()).put("version", BuildConfig.VERSION_NAME).put("chromium", nav.chromium).put("electron", "")
   }
   companion object { val INTERRUPTORES = setOf("bloqueador", "antidetect", "killSwitch", "vpnAlIniciar", "hora", "aprender", "limpiar", "cookiesTerceros", "guardarClaves", "restaurar", "animar", "ia", "iaPrivada") }
 }

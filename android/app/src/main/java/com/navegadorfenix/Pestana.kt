@@ -65,7 +65,7 @@ class Pestana(val nav: Navegador, val privada: Boolean, var pendiente: String? =
       useWideViewPort = true; loadWithOverviewMode = true; allowFileAccess = false; allowContentAccess = false; mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
     }
     agente(w)
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) WebSettingsCompat.setRequestedWithHeaderOriginAllowList(w.settings, setOf("https://ocultar.fenix.invalid"))
+    if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) WebSettingsCompat.setRequestedWithHeaderOriginAllowList(w.settings, emptySet())
     w.webViewClient = Cliente(); w.webChromeClient = Marco()
     w.setDownloadListener { u, ua, disp, mime, _ ->
       if (u.startsWith("blob:")) nav.decir("Esta web usa un tipo de descarga que aún no se admite.")
