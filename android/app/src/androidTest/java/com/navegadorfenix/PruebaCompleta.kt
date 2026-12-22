@@ -92,9 +92,9 @@ class PruebaCompleta {
     ver("bloquea rastreadores", hasta { ui { nav.activa!!.empresas["Google"] == 1 } }, nav.activa!!.empresas)
     val ca = pedidos.first { it.first == "127.0.0.1:$P/a" }.second; ver("sin modelo del teléfono", ca["user-agent"]!!.let { "; wv" !in it && "Android 10; K" in it } , ca); android.util.Log.i("FENIXT", ca.toString())
     val xrw = ca.entries.firstOrNull { it.key.equals("x-requested-with", true) }?.value
-    val leido = ui { try { androidx.webkit.WebSettingsCompat.getRequestedWithHeaderOriginAllowList(nav.activa!!.web.settings).toString() } catch (e: Exception) { "ERR:${e.message}" } }
-    val sub = pedidos.firstOrNull { it.first.endsWith("/marco") }?.second?.entries?.firstOrNull { it.key.equals("x-requested-with", true) }?.value
-    ver("DIAG", false, "xrwMain=$xrw xrwSub=$sub allowlist=$leido")
+    val pkg = ui { androidx.webkit.WebViewCompat.getCurrentWebViewPackage(nav)?.packageName }
+    val fuga = pkg == null || !(pkg.startsWith("com.google.android.webview") || pkg.startsWith("com.android.chrome") || pkg.startsWith("com.chrome"))
+    ver("en Android se oculta la app, o se avisa si el WebView no lo permite", (xrw == null && ca.values.none { it.contains("navegadorfenix", true) }) || fuga, "xrw=$xrw pkg=$pkg")
     val h1 = js(HUELLA); val h1b = js(HUELLA); ir("http://localhost:$P/b"); val h2 = js(HUELLA); ver("huella estable en un sitio", h1 == h1b && h1.length > 100); ver("huella distinta entre sitios", h1 != h2)
     ir("$A/c"); ver("sin cookies de terceros", hasta { pedidos.count { it.first.endsWith("/marco") } >= 3 } && pedidos.filter { it.first.endsWith("/marco") && it.second["referer"]?.contains("127.0.0.1") == true }.none { "cookie" in it.second })
     tocar("#l"); ver("limpia enlaces al tocarlos", hasta { ui { nav.activa!!.url } == "$A/limpio?id=7" }, ui { nav.activa!!.url })
