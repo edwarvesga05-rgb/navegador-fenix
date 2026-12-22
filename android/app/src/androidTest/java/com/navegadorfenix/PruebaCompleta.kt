@@ -127,7 +127,7 @@ class PruebaCompleta {
 
     // Privadas
     if (Privado.disponible) {
-      val k = Datos.json.getJSONArray("historial").length(); ui { nav.nueva(true) }; ver("abre pestaña privada", ui { nav.activa!!.privada }); ir("$A/p1"); ver("privada sin las cookies normales", "cookie" !in pedidos.last { it.first.endsWith("/p1") }.second); ver("privada sin historial", Datos.json.getJSONArray("historial").length() == k)
+      val k = Datos.json.getJSONArray("historial").length(); ui { nav.nueva(true) }; ver("abre pestaña privada", ui { nav.activa!!.privada }); ir("$A/p1"); Thread.sleep(500); captura("priv-tab"); ver("privada sin las cookies normales", "cookie" !in pedidos.last { it.first.endsWith("/p1") }.second); ver("privada sin historial", Datos.json.getJSONArray("historial").length() == k)
       ver("privada con su huella", js(HUELLA) != h1); ui { nav.cerrar(nav.activa!!) }; Thread.sleep(500); ui { nav.nueva(true) }; ir("$A/p2"); ver("otra sesión privada empieza limpia", "cookie" !in pedidos.last { it.first.endsWith("/p2") }.second); ui { nav.cerrar(nav.activa!!) }
       fun ajuste(v: Boolean) = synchronized(Datos) { Datos.json.getJSONObject("ajustes").put("iaPrivada", v) }
       fun notas() = synchronized(Datos) { Datos.json.getJSONObject("iaBloqueados").length() }

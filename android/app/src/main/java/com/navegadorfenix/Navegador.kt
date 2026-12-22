@@ -40,7 +40,7 @@ class Navegador : Activity() {
   private val cerradas = ArrayList<String>()
 
   // ---------- Interfaz: mismos colores y orden que en Windows ----------
-  private val VINO = 0xFF14261A.toInt(); private val CENIZA = 0xFFEDF0E6.toInt(); private val LILA = 0xFFE4DEF2.toInt(); private val TINTA = 0xFF18241B.toInt(); private val SUAVE = 0xFF5B6A5D.toInt()
+  private val VINO = 0xFF14261A.toInt(); private val CENIZA = 0xFFEDF0E6.toInt(); private val LILA = 0xFFE0D8F5.toInt(); private val TINTA = 0xFF18241B.toInt(); private val SUAVE = 0xFF5B6A5D.toInt()
   private val BRASA = 0xFF8F5C00.toInt(); private val ROJO = 0xFFB3301A.toInt(); private val VERDE = 0xFF1D6B45.toInt(); private val ORO = 0xFFE5AB2E.toInt(); private val CLARO = 0xFFD5DCC8.toInt(); private val BORDE = 0xFFC6CEBD.toInt()
   private lateinit var raiz: FrameLayout; private lateinit var columna: LinearLayout; private lateinit var tira: LinearLayout; private lateinit var rollo: HorizontalScrollView
   private lateinit var barra: LinearLayout; private lateinit var pie: LinearLayout; lateinit var url: EditText; private lateinit var caja: LinearLayout
@@ -209,9 +209,9 @@ class Navegador : Activity() {
     pestanas.forEachIndexed { i, p ->
       val v = tira.getChildAt(i) as LinearLayout? ?: crearPestana().also { tira.addView(it, dp(168), -1) }
       dp(if (p.privada) 216 else 168).let { w -> if (v.layoutParams.width != w) v.layoutParams = v.layoutParams.apply { width = w } }
-      val si = p === a; val c = if (si) TINTA else if (p.privada) 0xFFCDBCF0.toInt() else CLARO
+      val si = p === a; val c = if (p.privada) (if (si) 0xFFEFE9FF.toInt() else 0xFFD9C9FF.toInt()) else if (si) TINTA else CLARO
       val t = if (p.privada && (p.interna == "inicio" || p.interna == null && p.titulo.isEmpty() && p.visible.isEmpty())) "Nueva Pestaña Privada" else if (p.interna != null) Pestana.PAGINAS[p.interna].orEmpty() else p.titulo.ifEmpty { p.visible.ifEmpty { "Nueva pestaña" } }
-      v.background = GradientDrawable().apply { setColor(if (si) ceniza else Color.TRANSPARENT); val r = dp(9).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
+      v.background = GradientDrawable().apply { setColor(if (p.privada) (if (si) 0xFF3A2C66.toInt() else 0xFF2A1F4D.toInt()) else if (si) CENIZA else Color.TRANSPARENT); val r = dp(9).toFloat(); cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f) }
       (v.getChildAt(0) as ImageView).apply { if (p.icono != null) setImageBitmap(p.icono) else setImageResource(R.drawable.ave); alpha = if (p.cargando) .5f else 1f }
       (v.getChildAt(1) as TextView).apply { text = t; setTextColor(c) }
       (v.getChildAt(2) as ImageView).imageTintList = ColorStateList.valueOf(c)
