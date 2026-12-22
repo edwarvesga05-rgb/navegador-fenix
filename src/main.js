@@ -395,6 +395,7 @@ async function elegirArchivo(nombre, extensions) {
 }
 const ACC = {
   datos: () => ({
+    fugaWebView: false,
     ajustes: aj(), buscadores: Object.entries(BUSCADORES).map(([id, [n]]) => ({ id, nombre: n })), favoritos: almacen.datos.favoritos, vpn: vpn.estado, bloqueados,
     ...((v) => ({ elegido: v.elegido, servidores: v.lista.map(({ clave, texto, ...c }) => ({ ...c, tieneClave: !!clave })) }))(almacen.leerVpn()),
     aprendidos: Object.keys(almacen.datos.aprendidos), dominios: antid.totalDominios, pagina: ultimaWeb && { sitio: sitio(ultimaWeb.wc.getURL()), empresas: Object.entries(ultimaWeb.empresas).sort((a, b) => b[1] - a[1]), ia: Object.keys(ultimaWeb.ia), permitido: permitido(sitio(ultimaWeb.wc.getURL()), ultimaWeb.privada) },
