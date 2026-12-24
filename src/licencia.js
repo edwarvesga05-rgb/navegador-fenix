@@ -104,6 +104,15 @@ lic.comprobar = async () => {
 };
 lic.valida = () => actual;
 lic.estado = estado; lic.leer = leer;
+// Código de proxy (solo para clientes de confianza): ver src/proxycodigo.js
+const proxyc = require('./proxycodigo');
+function secretoProxy() {
+  let s = almacen.datos.secretoProxy;
+  if (!s) { s = almacen.datos.secretoProxy = crypto.randomBytes(32).toString('base64url'); almacen.guardar(); }
+  return s;
+}
+lic.proxyEquipo = () => proxyc.codigoEquipo(equipo, secretoProxy());
+lic.leerProxy = (codigo) => proxyc.leer(codigo, { equipo, publica, secretoB64: secretoProxy(), ahora: ahora() });
 lic.iniciar = async (ses) => { sesion = ses; equipo = await idEquipo(); revisar(); };
 lic.programar = () => { setTimeout(lic.comprobar, 4000); setInterval(revisar, 60e3); setInterval(lic.comprobar, 6 * 3600e3); };
 if (!app.isPackaged) lic.prueba = { publica: (h) => { publica = h; }, get equipo() { return equipo; }, a32, revisar };

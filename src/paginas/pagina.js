@@ -70,6 +70,7 @@ const P = {
   },
   async vpn() {
     const d = await pedir('datos'), v = d.vpn, g = d.servidores.find((x) => x.id === d.elegido), err = el('p', { className: 'mal', role: 'alert' });
+    const proxyEq = await pedir('proxyEquipo').catch(() => '');
     const intentar = (fn) => async (e) => { e?.preventDefault?.(); err.textContent = ''; try { await fn(); P.vpn(); } catch (x) { err.textContent = x.message; err.scrollIntoView({ block: 'nearest' }); } };
     const t = { apagada: ['VPN apagada', g ? `Lista para conectar con ${g.nombre}.` : 'Agrega tu cuenta o un servidor para empezar.'], conectando: ['Conectando…', v.mensaje || 'Comprobando que el tráfico salga por el servidor.'], conectada: [`Conectada${v.pais ? ' en ' + pais(v.pais) : ''}`, `Las páginas ven la IP ${v.ip}${v.antes && v.antes !== v.ip ? ', no la tuya (' + v.antes + ')' : ''}.`], error: ['Navegación bloqueada', v.mensaje + ' El kill switch impide que salga tu IP real.'] }[v.fase];
     const apagada = v.fase === 'apagada', ed = d.servidores.find((x) => x.id === editando), campo = (n, i) => el('label', {}, n, i);
@@ -92,6 +93,16 @@ const P = {
       d.cifrable ? null : el('p', { className: 'suave' }, 'Este equipo no tiene un llavero seguro, así que los servidores se olvidan al cerrar el navegador.'),
       el('details', { open: !d.servidores.length }, el('summary', {}, 'Agregar cuenta por países'), el('p', { className: 'suave' }, 'Para DataImpulse u otro proveedor que elija el país con __cr. en el usuario.'), formulario(null, { host: 'gw.dataimpulse.com', puerto: 823 }, 'Guardar cuenta')),
       el('details', {}, el('summary', {}, 'Agregar un proxy'), formulario(PROXY, {}, 'Guardar proxy')),
+      (() => {
+        const caja = el('textarea', { rows: 3, placeholder: 'FXP…', 'aria-label': 'Código de proxy', spellcheck: false, autocomplete: 'off' });
+        const cop = el('button', { type: 'button', onclick: async () => { await pedir('proxyEquipoCopiar'); cop.textContent = 'Copiado'; setTimeout(() => { cop.textContent = 'Copiar'; }, 2500); } }, 'Copiar');
+        return el('details', {}, el('summary', {}, 'Activar proxy con un código'),
+          el('p', { className: 'suave' }, 'Si quien te vendió Fénix te dio un código de proxy, pégalo aquí para conectarte con su servidor sin configurar nada.'),
+          el('p', { className: 'suave' }, '1. Envíale este código de equipo:'),
+          el('div', { className: 'equipo' }, el('code', {}, proxyEq), cop),
+          el('p', { className: 'suave' }, '2. Pega aquí el código que te devuelva:'),
+          el('form', { className: 'licencia', onsubmit: intentar(async () => { await pedir('proxyActivar', caja.value); caja.value = ''; }) }, caja, el('button', { className: 'pri' }, 'Activar')));
+      })(),
       el('details', {}, el('summary', {}, 'Agregar WireGuard'), el('p', { className: 'suave' }, 'Usa el archivo .conf de tu proveedor de VPN o de tu propio servidor. Es la opción que cifra todo el camino hasta el servidor; con un proxy, tu operador puede ver qué sitios visitas.'), el('button', { onclick: intentar(() => pedir('vpnArchivo')) }, 'Importar archivo')),
       el('h2', {}, 'Protección'), interruptor('killSwitch', d, 'Kill switch', 'Si la VPN se cae, bloquea la navegación en vez de mostrar tu IP real.', P.vpn), interruptor('vpnAlIniciar', d, 'Conectar al abrir el navegador', 'Nada sale a internet hasta que la VPN esté lista.'));
   },

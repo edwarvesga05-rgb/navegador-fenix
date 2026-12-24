@@ -140,6 +140,23 @@ module.exports = (F) => app.whenReady().then(async () => {
     F.ORDENES.interna('vpn'); await hasta(() => js('!!document.querySelector(".pais")')); await cap('paises');
     await F.ACC.vpnPais('co'); await hasta(() => F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'CO'); ver('cambia de país al vuelo', F.vpn.estado.pais === 'CO', JSON.stringify(F.vpn.estado));
     await F.vpn.desconectar(); await ir('http://uno.prueba:8099/tz'); ver('sin VPN no hay bandera', await F.ui.webContents.executeJavaScript('document.getElementById("bandera").hidden')); ver('al desconectar vuelve tu hora', (await js('Intl.DateTimeFormat().resolvedOptions().timeZone')) === Intl.DateTimeFormat().resolvedOptions().timeZone); F.ORDENES.interna('antideteck'); await hasta(() => js('document.querySelectorAll("table tr").length > 0')); await cap('quien'); await F.ACC.vpnOlvidar(idm); ver('quitar servidor', !F.almacen.leerVpn().lista.length);
+
+    // Código de proxy (solo clientes de confianza): el dueño mete sus credenciales en un código atado al equipo
+    const PX = require('../src/proxycodigo');
+    const fxd = F.ACC.proxyEquipo(); ver('código de equipo para proxy', fxd.startsWith('FXD.' + EQ + '.') && fxd.length > 30, fxd.slice(0, 20));
+    const secP = fxd.split('.').slice(2).join('.');
+    const codProxy = (opts = {}) => PX.crear(Object.assign({ equipo: EQ, secretoB64: secP, tipo: 'pais', host: '127.0.0.1', puerto: 8098, pais: 'co', nombre: 'Cliente VIP', usuario: 'ana', clave: 'buena', dia: PX.SIEMPRE }, opts), (m) => c2.sign(null, m, opts._k || par.privateKey));
+    const fallaP = async (t) => { try { await F.ACC.proxyActivar(t); return ''; } catch (e) { return e.message; } };
+    ver('rechaza código de proxy mal copiado', /código de proxy|incompleto/.test(await fallaP('FXP.hola')));
+    ver('rechaza código de proxy de otro equipo', /otro equipo/.test(await fallaP(codProxy({ equipo: 'ABCDEFGH1234' }))));
+    ver('rechaza código de proxy vencido', /venció/.test(await fallaP(codProxy({ dia: hoyD - 1 }))));
+    ver('rechaza código de proxy falsificado', /no es válido/.test(await fallaP(codProxy({ _k: c2.generateKeyPairSync('ed25519').privateKey }))));
+    ver('sin activar, la lista sigue vacía', !F.almacen.leerVpn().lista.length);
+    F.ACC.proxyActivar(codProxy()); ver('activa el proxy por código y conecta', await hasta(() => F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'CO', 6000), JSON.stringify(F.vpn.estado));
+    const sv = F.almacen.leerVpn().lista[0]; ver('guarda las credenciales del código', sv && sv.usuario === 'ana' && sv.clave === 'buena' && sv.pais === 'co' && sv.nombre === 'Cliente VIP', JSON.stringify({ ...sv, clave: !!sv.clave }));
+    ver('la página de VPN no entrega la clave del proxy', !('clave' in F.ACC.datos().servidores[0]) && F.ACC.datos().servidores[0].tieneClave);
+    F.ACC.proxyActivar(codProxy({ clave: 'renovada' })); await espera(200); ver('renovar no duplica el proxy', F.almacen.leerVpn().lista.length === 1 && F.almacen.leerVpn().lista[0].clave === 'renovada');
+    await F.vpn.desconectar(); await F.ACC.vpnOlvidar(sv.id); ver('limpia el proxy de prueba', !F.almacen.leerVpn().lista.length);
     F.vpn.urlPrueba = 'http://ip.prueba:8099/trace';
 
     // VPN de verdad contra un servidor WireGuard local

@@ -448,6 +448,16 @@ const ACC = {
   iaPermitir: (h) => permitirIA(String(h)),
   iaQuitar: (h) => { almacen.datos.iaPermitidos = almacen.datos.iaPermitidos.filter((x) => x !== h); almacen.guardar(); },
   vpnDesconectar: () => vpn.desconectar(),
+  proxyEquipo: () => licencia.proxyEquipo(),
+  proxyEquipoCopiar: () => clipboard.writeText(licencia.proxyEquipo()),
+  proxyActivar: (codigo) => {
+    const c = licencia.leerProxy(codigo);
+    const prev = almacen.leerVpn().lista.find((x) => x.host === c.host && x.tipo === c.tipo && (c.tipo === 'pais' ? x.pais === c.pais : x.usuario === c.usuario));
+    const id = guardarServidor(vpn.validar(c), prev?.id);
+    const v = almacen.leerVpn(); v.elegido = id; almacen.ponerVpn(v);
+    if (licencia.valida()) vpn.conectar(elegido());
+    return { nombre: c.nombre || 'Proxy', vence: c.vence, conecta: licencia.valida() };
+  },
   borrarDatos: async () => { almacen.datos.historial = []; almacen.datos.observados = {}; almacen.datos.iaBloqueados = {}; almacen.datos.iaVistos = {}; almacen.guardar(); await normal.clearCache(); await normal.clearStorageData(); await normal.clearAuthCache(); permisos.clear(); },
   nuevaIdentidad: async () => {
     secreto = crypto.randomBytes(32); permisos.clear();
