@@ -100,6 +100,42 @@ object Licencia {
     } catch (e: Exception) {}
     revisar(); f()
   } }
+
+  // ---------- Código de proxy (solo clientes de confianza): mismo formato que src/proxycodigo.js ----------
+  private fun b64d(s: String) = android.util.Base64.decode(s, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+  private fun b64e(b: ByteArray): String = android.util.Base64.encodeToString(b, android.util.Base64.URL_SAFE or android.util.Base64.NO_PADDING or android.util.Base64.NO_WRAP)
+  private fun secretoProxy(): String {
+    var s = Datos.json.optString("secretoProxy")
+    if (s.isNullOrEmpty()) { val r = ByteArray(32); java.security.SecureRandom().nextBytes(r); s = b64e(r); Datos.json.put("secretoProxy", s); Datos.guardar() }
+    return s
+  }
+  private fun claveAES(eq: String, sec: String) = javax.crypto.spec.SecretKeySpec(MessageDigest.getInstance("SHA-256").digest("fenix-proxy|$eq|$sec".toByteArray()), "AES")
+  /** El cliente envía esto al dueño. Lleva su código de equipo y su secreto. */
+  fun proxyEquipo(): String = "FXD.$equipo.${secretoProxy()}"
+  /** Lee y valida un código de proxy FXP para ESTE equipo. Devuelve la config o lanza un error claro. */
+  fun leerProxy(codigo: String): JSONObject {
+    val p = codigo.trim().split(".")
+    if (p.size != 3 || p[0] != "FXP") throw Exception("Ese no es un código de proxy. Cópialo completo, desde FXP.")
+    val msg: ByteArray; val sig: ByteArray
+    try { msg = b64d(p[1]); sig = b64d(p[2]) } catch (e: Exception) { throw Exception("El código está incompleto o mal copiado.") }
+    val k = publica ?: conf.getString("publica")
+    val kb = ByteArray(32) { k.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+    if (sig.size != 64 || !Ed25519.verificar(kb, msg, sig)) throw Exception("El código no es válido. Pídele uno nuevo a quien te vendió Fénix.")
+    val d = try { JSONObject(String(msg, Charsets.UTF_8)) } catch (e: Exception) { throw Exception("El código está dañado.") }
+    if (d.optInt("v") != 2) throw Exception("Ese código es de otra versión. Pide uno nuevo.")
+    if (d.optString("eq") != equipo) throw Exception("Este código es de otro equipo. Pide uno para el código de equipo que ves aquí.")
+    val exp = d.optInt("exp", -1)
+    if (exp >= 0 && ahora() >= BASE + (exp + 1).toLong() * DIA + 5 * 3600_000L) throw Exception("Este código ya venció. Pide uno nuevo para renovar.")
+    val cre = try {
+      val raw = b64d(d.getString("ct")); val iv = b64d(d.getString("nc"))
+      val c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+      c.init(javax.crypto.Cipher.DECRYPT_MODE, claveAES(equipo, secretoProxy()), javax.crypto.spec.GCMParameterSpec(128, iv))
+      JSONObject(String(c.doFinal(raw), Charsets.UTF_8))
+    } catch (e: Exception) { throw Exception("No se pudieron leer las credenciales. Usa el código de equipo que te muestra ESTE equipo.") }
+    val vence = if (exp >= 0) BASE + (exp + 1).toLong() * DIA + 5 * 3600_000L else 0L
+    return JSONObject().put("tipo", d.optString("t")).put("host", d.optString("h")).put("puerto", d.optInt("p"))
+      .put("usuario", cre.optString("u")).put("clave", cre.optString("c")).put("pais", d.optString("pa")).put("nombre", d.optString("n")).put("vence", vence)
+  }
 }
 
 /** Comprobación de firmas Ed25519 (RFC 8032). Android solo la trae desde la versión 13. */

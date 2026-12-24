@@ -154,6 +154,30 @@ class PruebaCompleta {
     ui { nav.abrirInterna("antideteck") }; hasta { js("document.querySelectorAll('input').length>4") == "true" }; captura("5-antideteck"); for (x in listOf("historial", "ajustes", "claves", "descargas", "favoritos")) { ui { nav.abrirInterna(x) }; ver("página $x", hasta { ui { nav.activa!!.interna } == x && js("document.querySelector('h1')?.textContent").length > 5 }); if (x == "ajustes") captura("6-ajustes") }
     ui { Vpn.desconectar() }; ver("desconecta", vpnHasta("apagada")); ver("vuelve tu hora", ir("$A/tz") && "Asia" !in js("T") && js("rtc") == "\"function\"", js("T")); ver("sin VPN abre sitios reales", ir("https://example.com/?libre"))
 
+    // Código de proxy (solo clientes de confianza): el dueño mete sus credenciales en un código atado al equipo
+    Datos.ponerVpn(JSONObject().put("elegido", 0).put("lista", JSONArray()))
+    fun firmarMsg(b: ByteArray): ByteArray { val rr = Ed25519.le(sha(h0.copyOfRange(32, 64) + b)).mod(Ed25519.L); val R = punto(Ed25519.por(rr, Ed25519.B)); return R + num(Ed25519.le(sha(R + pub + b)).multiply(esc).add(rr).mod(Ed25519.L)) }
+    fun b64u(x: ByteArray) = Base64.encodeToString(x, Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP)
+    fun codProxy(eq: String, sec: String, dia: Int, corromper: Boolean = false): String {
+      val key = javax.crypto.spec.SecretKeySpec(java.security.MessageDigest.getInstance("SHA-256").digest("fenix-proxy|$eq|$sec".toByteArray()), "AES")
+      val iv = ByteArray(12).also { java.security.SecureRandom().nextBytes(it) }
+      val ci = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding"); ci.init(javax.crypto.Cipher.ENCRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(128, iv))
+      val ct = ci.doFinal(JSONObject().put("u", "ana").put("c", "buena").toString().toByteArray())
+      val datos = JSONObject().put("v", 2).put("eq", eq).put("exp", dia).put("t", "pais").put("h", "127.0.0.1").put("p", PX).put("pa", "co").put("n", "Cliente VIP").put("nc", b64u(iv)).put("ct", b64u(ct))
+      val msg = datos.toString().toByteArray(Charsets.UTF_8); val sig = firmarMsg(msg).also { if (corromper) it[0] = (it[0] + 1).toByte() }
+      return "FXP." + b64u(msg) + "." + b64u(sig)
+    }
+    val fxd = Licencia.proxyEquipo(); ver("código de equipo para proxy", fxd.startsWith("FXD.${Licencia.equipo}.") && fxd.length > 30, fxd.take(16))
+    val sec = fxd.split(".").drop(2).joinToString(".")
+    fun fallaP(t: String): String = try { Licencia.leerProxy(t); "" } catch (e: Exception) { e.message ?: "" }
+    ver("rechaza código de proxy mal copiado", "código de proxy" in fallaP("FXP.hola"))
+    ver("rechaza código de proxy de otro equipo", "otro equipo" in fallaP(codProxy("ABCDEFGH1234", sec, hoyD + 30)))
+    ver("rechaza código de proxy vencido", "venció" in fallaP(codProxy(Licencia.equipo, sec, hoyD - 1)))
+    ver("rechaza código de proxy falsificado", "no es válido" in fallaP(codProxy(Licencia.equipo, sec, hoyD + 30, true)))
+    val cfg = Licencia.leerProxy(codProxy(Licencia.equipo, sec, -1)); ver("lee las credenciales del código", cfg.optString("usuario") == "ana" && cfg.optString("clave") == "buena" && cfg.optString("pais") == "co", cfg)
+    Datos.guardarServidor(Vpn.validar(cfg)); ui { Vpn.conectar(Datos.elegido()!!) }; ver("conecta con el proxy del código", vpnHasta("conectada") && Vpn.estado.pais == "CO", Vpn.estado)
+    ui { Vpn.desconectar() }; vpnHasta("apagada")
+
     // WireGuard de verdad, contra un servidor en la máquina que aloja el emulador
     val wg = InstrumentationRegistry.getArguments().getString("wg").orEmpty()
     if (wg.isNotEmpty()) {

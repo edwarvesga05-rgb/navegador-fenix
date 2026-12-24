@@ -36,6 +36,17 @@ class Puente(private val nav: Navegador) {
       "licenciaPedir" -> { val c = Licencia.conf; if (d == "tarjeta" && c.optString("comprar").startsWith("https:")) nav.abrirFuera(c.getString("comprar")) else if (d == "whatsapp") c.optString("whatsapp").filter { it.isDigit() }.takeIf { it.isNotEmpty() }?.let { nav.abrirFuera("https://wa.me/$it?text=" + android.net.Uri.encode("Hola, quiero activar Navegador Fénix. Mi código de equipo es " + Licencia.estado().equipo)) }; ok(null) }
       "vpnConectar" -> { if (!Licencia.valida) throw Exception("Activa tu licencia para usar la VPN."); if (id > 0) Datos.ponerVpn(Datos.vpn().put("elegido", id)); Vpn.conectar(Datos.elegido() ?: throw Exception("Primero agrega un servidor.")); ok(null) }
       "vpnDesconectar" -> { Vpn.desconectar(); ok(null) }
+      "proxyEquipo" -> ok(Licencia.proxyEquipo())
+      "proxyEquipoCopiar" -> { nav.copiarCodigo(Licencia.proxyEquipo()); ok(null) }
+      "proxyActivar" -> {
+        val c = Vpn.validar(Licencia.leerProxy(d as? String ?: ""))
+        val lista = Datos.vpn().getJSONArray("lista").objetos()
+        val prev = lista.firstOrNull { it.optString("host") == c.optString("host") && it.optString("tipo") == c.optString("tipo") && (if (c.optString("tipo") == "pais") it.optString("pais") == c.optString("pais") else it.optString("usuario") == c.optString("usuario")) }
+        val n = Datos.guardarServidor(c, prev?.optInt("id") ?: 0)
+        Datos.ponerVpn(Datos.vpn().put("elegido", n))
+        if (Licencia.valida) Vpn.conectar(Datos.elegido()!!)
+        ok(JSONObject().put("nombre", c.optString("nombre").ifEmpty { "Proxy" }).put("conecta", Licencia.valida))
+      }
       "olvidarRastreador" -> { synchronized(Datos) { j.getJSONObject("aprendidos").remove(d as String); j.getJSONArray("noAprender").put(d) }; Datos.guardar(); ok(null) }
       "permitirSitio" -> { nav.ultimaWeb?.let { nav.permitirSitio(it, d == true) }; ok(null) }
       "bloquearSitio" -> { nav.bloquearSitio(d as String); ok(null) }
