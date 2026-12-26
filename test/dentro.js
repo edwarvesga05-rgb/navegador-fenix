@@ -48,6 +48,26 @@ module.exports = (F) => app.whenReady().then(async () => {
     ver('huella estable en un sitio', h1 === h1b); ver('huella distinta entre sitios', h1 !== h2);
     await F.ACC.nuevaIdentidad(); await hasta(() => !F.activa.wc.isLoading()); await espera(300); ver('nueva identidad cambia la huella', h2 !== await js(HUELLA)); ver('nueva identidad borra cookies de otros sitios', !(await F.sesiones()[0].cookies.get({ domain: 'uno.prueba' })).length);
     await F.ACC.ajuste({ clave: 'antidetect', valor: false }); await ir('http://uno.prueba:8099/c'); const r1 = await js(HUELLA); await ir('http://dos.prueba:8099/c'); ver('al desactivarlo no altera nada', r1 === await js(HUELLA)); await F.ACC.ajuste({ clave: 'antidetect', valor: true });
+
+    // Emulador de sistema (PC): presentar otro sistema de forma coherente
+    const gl = '(()=>{try{const g=document.createElement("canvas").getContext("webgl")||document.createElement("canvas").getContext("experimental-webgl");if(!g)return"sin-webgl";const e=g.getExtension("WEBGL_debug_renderer_info");return e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):"sin-ext"}catch(x){return"err"}})()';
+    F.ACC.sistema({ on: true, id: 'windows' }); await ir('http://uno.prueba:8099/win');
+    ver('UA de Windows en la cabecera', /Windows NT 10\.0; Win64; x64/.test(cab['/win']['user-agent']), cab['/win']['user-agent']);
+    ver('client hint de plataforma Windows', cab['/win']['sec-ch-ua-platform'] === '"Windows"' && /Google Chrome/.test(cab['/win']['sec-ch-ua']));
+    ver('navigator dice Windows', await js('navigator.platform') === 'Win32' && /Windows NT/.test(await js('navigator.userAgent')));
+    // userAgentData solo existe en HTTPS; si está, debe cuadrar. ('sin-uad' = este sitio es HTTP)
+    ver('alta entropía coherente (si hay userAgentData)', await js("(navigator.userAgentData?navigator.userAgentData.getHighEntropyValues(['platformVersion']).then(r=>r.platformVersion):Promise.resolve('sin-uad'))").then((r) => r === '15.0.0' || r === 'sin-uad'));
+    ver('pantalla de escritorio y sin táctil', await js('screen.width') === 1920 && await js('navigator.maxTouchPoints') === 0);
+    { const r = await js(gl); ver('WebGL de Windows (si hay)', r === 'sin-webgl' || /NVIDIA/.test(r), r); }
+    F.ACC.sistema({ on: true, id: 'android' }); await ir('http://uno.prueba:8099/and');
+    ver('UA de Android móvil', /Android 14; Pixel 8/.test(cab['/and']['user-agent']) && cab['/and']['sec-ch-ua-mobile'] === '?1');
+    ver('Android: táctil en JS', await js('navigator.maxTouchPoints') === 5 && await js('navigator.platform') === 'Linux armv81');
+    F.ACC.sistema({ on: true, id: 'ios' }); await ir('http://uno.prueba:8099/ios');
+    ver('UA de iPhone (Safari)', /iPhone; CPU iPhone OS/.test(cab['/ios']['user-agent']) && /Safari\/604/.test(cab['/ios']['user-agent']));
+    ver('iOS sin client hints', cab['/ios']['sec-ch-ua'] === undefined && cab['/ios']['sec-ch-ua-platform'] === undefined);
+    ver('iOS sin userAgentData y plataforma iPhone', await js('navigator.userAgentData') === undefined && await js('navigator.platform') === 'iPhone');
+    F.ACC.sistema({ on: false, id: 'windows' }); await ir('http://uno.prueba:8099/real');
+    ver('apagado vuelve al equipo real', !/Win64; x64\) AppleWebKit.*Chrome|Pixel 8|iPhone; CPU/.test(cab['/real']['user-agent']) && cab['/real']['sec-ch-ua-platform'] !== '"Windows"', cab['/real']['user-agent']);
     ver('atrás', (F.ORDENES.atras(), await hasta(() => F.activa.wc.getURL().includes('uno.prueba')))); await hasta(() => !F.activa.wc.isLoading());
     const n = F.pestanas.length; await js('document.getElementById("n").click()'); ver('enlace en pestaña nueva', await hasta(() => F.pestanas.length === n + 1 && F.activa.wc.getURL().endsWith('/nueva')));
     await hasta(() => js('document.readyState==="complete"')); await espera(500); ver('pestaña nueva usa la sesión protegida por la VPN', F.activa.wc.session === F.sesiones()[0]); ver('pestaña nueva bloquea rastreadores', await hasta(() => F.activa.bloqueados === 1, 8000), F.activa.bloqueados); ver('antidetect en pestaña nueva', await js('temprano') === 8, JSON.stringify([await js('temprano'), await js('navigator.hardwareConcurrency'), F.activa.wc.getLastWebPreferences().preload, F.activa.wc.getLastWebPreferences().nodeIntegrationInSubFrames]));

@@ -3,7 +3,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 // Antideteck Fénix. Esta función se ejecuta dentro de cada página, antes que sus
 // scripts. Añade un ruido mínimo, distinto por sitio y por sesión, a las señales
 // con las que se calcula la huella digital, y da valores comunes en otras.
-function huella(semilla, zona, idioma) {
+function huella(semilla, zona, idioma, disp) {
 // Hora e idioma según el país de la VPN (de tu Antideteck 2.0). self es la ventana que se protege.
 function hora(self, TZ, LANG) {
   const { Date, Intl, Function, Navigator, Object, Reflect, WeakMap, Map } = self;
@@ -215,7 +215,8 @@ function hora(self, TZ, LANG) {
     envolver(G.prototype, 'getParameter', (f, yo, a) => {
       const r = Reflect.apply(f, yo, a);
       if (r === null) return r;
-      return a[0] === 37445 ? 'WebKit' : a[0] === 37446 ? 'WebKit WebGL' : r;
+      const GLV = disp && disp.webgl && disp.webgl.vendor, GLR = disp && disp.webgl && disp.webgl.renderer;
+      return a[0] === 37445 ? (GLV || 'WebKit') : a[0] === 37446 ? (GLR || 'WebKit WebGL') : r;
     });
     envolver(G.prototype, 'readPixels', (f, yo, a) => { const r = Reflect.apply(f, yo, a); if (a[6] instanceof Uint8Array) ruido(a[6]); return r; });
   }
@@ -231,9 +232,36 @@ function hora(self, TZ, LANG) {
       const r = Reflect.apply(f, yo, a), d = a[0]; for (let i = 0; d && i < d.length; i += 7) d[i] += (azar(i) % 200 - 100) * 1e-4; return r;
     });
   }
-  valor(Navigator.prototype, 'hardwareConcurrency', 8);
-  valor(Navigator.prototype, 'deviceMemory', 8);
+  valor(Navigator.prototype, 'hardwareConcurrency', disp ? disp.nucleos : 8);
+  valor(Navigator.prototype, 'deviceMemory', disp ? disp.memoria : 8);
   valor(Navigator.prototype, 'doNotTrack', '1');
+  // ---------- Emulador de sistema: presenta otro dispositivo de forma coherente ----------
+  if (disp) {
+    valor(Navigator.prototype, 'platform', disp.plataforma);
+    valor(Navigator.prototype, 'userAgent', disp.ua);
+    valor(Navigator.prototype, 'appVersion', disp.ua.replace(/^Mozilla\//, ''));
+    valor(Navigator.prototype, 'vendor', disp.vendor);
+    valor(Navigator.prototype, 'maxTouchPoints', disp.tactil);
+    const du = Object.getOwnPropertyDescriptor(Navigator.prototype, 'userAgentData');
+    if (du && du.get) {
+      if (!disp.uaData) { try { delete Navigator.prototype.userAgentData; } catch (e) {} valor(Navigator.prototype, 'userAgentData', undefined); }
+      else {
+        const u = disp.uaData, baja = { brands: u.brands.map((b) => ({ ...b })), mobile: u.mobile, platform: u.platform };
+        const uad = Object.create(w.NavigatorUAData ? w.NavigatorUAData.prototype : Object.prototype);
+        Object.assign(uad, baja);
+        uad.toJSON = () => ({ ...baja });
+        uad.getHighEntropyValues = (hints) => {
+          const todo = { ...baja, architecture: u.architecture, bitness: u.bitness, model: u.model, platformVersion: u.platformVersion, uaFullVersion: u.uaFullVersion, fullVersionList: u.fullVersionList.map((b) => ({ ...b })), wow64: false };
+          const r = { ...baja }; for (const k of (hints || [])) if (k in todo) r[k] = todo[k];
+          return Promise.resolve(r);
+        };
+        valor(Navigator.prototype, 'userAgentData', uad);
+      }
+    }
+    const S = w.Screen && w.Screen.prototype, pa = disp.pantalla;
+    if (S && pa) { valor(S, 'width', pa.w); valor(S, 'height', pa.h); valor(S, 'availWidth', pa.dispoW); valor(S, 'availHeight', pa.dispoH); valor(S, 'colorDepth', pa.prof); valor(S, 'pixelDepth', pa.prof); }
+    try { const dd = Object.getOwnPropertyDescriptor(w, 'devicePixelRatio') || Object.getOwnPropertyDescriptor(Object.getPrototypeOf(w), 'devicePixelRatio'); if (dd && dd.get && pa) Object.defineProperty(w, 'devicePixelRatio', { ...dd, get: new Proxy(dd.get, { apply: () => pa.dpr }) }); } catch (e) {}
+  }
   if (!('globalPrivacyControl' in Navigator.prototype)) Object.defineProperty(Navigator.prototype, 'globalPrivacyControl', { get: () => true, configurable: true, enumerable: true });
   if (w.OffscreenCanvasRenderingContext2D) envolver(w.OffscreenCanvasRenderingContext2D.prototype, 'getImageData', (f, yo, a) => { const im = Reflect.apply(f, yo, a); ruido(im.data); return im; });
   if (w.AudioBuffer) envolver(w.AudioBuffer.prototype, 'copyFromChannel', (f, yo, a) => { const r = Reflect.apply(f, yo, a), d = a[0]; for (let i = 0; i < d.length; i += 97) if (d[i]) d[i] += (azar(i) % 200 - 100) * 1e-8; return r; });
@@ -292,5 +320,5 @@ if (location.protocol === 'fenix:' && window === window.top) {
 } else if (window === window.top || location.href !== 'about:blank') {
   if (window === window.top && /^https?:$/.test(location.protocol)) contrasenas();
   const s = ipcRenderer.sendSync('huella', window === window.top ? location.hostname : null);
-  if (s !== null) contextBridge.executeInMainWorld({ func: huella, args: [s.semilla, s.zona, s.idioma] });
+  if (s !== null) contextBridge.executeInMainWorld({ func: huella, args: [s.semilla, s.zona, s.idioma, s.disp] });
 }

@@ -1,5 +1,6 @@
 const { app, BaseWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard, systemPreferences } = require('electron');
 const path = require('path'), fs = require('fs/promises'), crypto = require('crypto');
+const sistemas = require('./sistemas');
 const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar'), licencia = require('./licencia'), ia = require('./ia');
 
 app.setName('Navegador Fenix');
@@ -73,6 +74,10 @@ function avisarIA(p, host) {
 }
 function permitirIA(h) { const x = almacen.datos; if (!x.iaPermitidos.includes(h)) x.iaPermitidos.push(h); delete x.iaBloqueados[h]; delete x.iaVistos[h]; almacen.guardar(); }
 // Hora e idioma del país de la VPN, si está conectada y la opción encendida.
+// Emulador de sistema (solo si el antidetect está encendido). Devuelve el preset o null.
+const sistemaActivo = () => (aj().antidetect && aj().sistemaOn ? sistemas.buscar(aj().sistemaId) : null);
+// Pone/borra una cabecera sin repetir variantes de mayúsculas.
+const ponerCab = (h, nombre, valor) => { for (const k of Object.keys(h)) if (k.toLowerCase() === nombre.toLowerCase()) delete h[k]; if (valor !== null) h[nombre] = valor; };
 const disfraz = () => (aj().antidetect && aj().hora && vpn.estado.fase === 'conectada' && vpn.estado.zona ? { zona: vpn.estado.zona, idioma: vpn.estado.idioma } : null);
 function prepararSesion(ses, esPrivada) {
   ses.setUserAgent(app.userAgentFallback);
@@ -94,6 +99,15 @@ function prepararSesion(ses, esPrivada) {
     const h = d.requestHeaders;
     if (aj().antidetect) { h['Sec-GPC'] = '1'; h.DNT = '1'; }
     const z = disfraz(); if (z) { const b = z.idioma.split('-')[0]; h['Accept-Language'] = b === 'en' ? `${z.idioma},en;q=0.9` : `${z.idioma},${b};q=0.9,en;q=0.7`; }
+    const sis = sistemaActivo();
+    if (sis) {
+      ponerCab(h, 'User-Agent', sis.ua);
+      const bajas = ['sec-ch-ua', 'sec-ch-ua-mobile', 'sec-ch-ua-platform'];
+      for (const [k, v] of Object.entries(sis.ch)) {
+        if (v === null || bajas.includes(k)) ponerCab(h, k, v);                 // bajas: siempre; null: borrar
+        else if (Object.keys(h).some((x) => x.toLowerCase() === k)) ponerCab(h, k, v); // altas: solo si el sitio las pidió
+      }
+    }
     if (ajena(d)) for (const k of Object.keys(h)) if (k.toLowerCase() === 'cookie') delete h[k];
     ok({ requestHeaders: h });
   });
@@ -376,7 +390,7 @@ ipcMain.on('huella', (e, host) => {
   let h = host; if (h === null) { try { h = sitio(e.senderFrame.top.url); } catch { h = ''; } }
   const p = pestanas.find((x) => x.wc === e.sender);
   const z = disfraz();
-  e.returnValue = { zona: z?.zona, idioma: z?.idioma, semilla: crypto.createHmac('sha256', secreto).update((p?.privada ? 'p|' : 'n|') + h).digest().readInt32LE(0) };
+  e.returnValue = { zona: z?.zona, idioma: z?.idioma, disp: sistemas.paraPagina(sistemaActivo()), semilla: crypto.createHmac('sha256', secreto).update((p?.privada ? 'p|' : 'n|') + h).digest().readInt32LE(0) };
 });
 const elegido = () => { const v = almacen.leerVpn(); return v.lista.find((x) => x.id === v.elegido) || v.lista[0] || null; };
 function guardarServidor(c, id) {
@@ -395,7 +409,7 @@ async function elegirArchivo(nombre, extensions) {
 }
 const ACC = {
   datos: () => ({
-    ajustes: aj(), buscadores: Object.entries(BUSCADORES).map(([id, [n]]) => ({ id, nombre: n })), favoritos: almacen.datos.favoritos, vpn: vpn.estado, bloqueados,
+    ajustes: aj(), buscadores: Object.entries(BUSCADORES).map(([id, [n]]) => ({ id, nombre: n })), sistemas: sistemas.lista(), favoritos: almacen.datos.favoritos, vpn: vpn.estado, bloqueados,
     ...((v) => ({ elegido: v.elegido, servidores: v.lista.map(({ clave, texto, ...c }) => ({ ...c, tieneClave: !!clave })) }))(almacen.leerVpn()),
     aprendidos: Object.keys(almacen.datos.aprendidos), dominios: antid.totalDominios, pagina: ultimaWeb && { sitio: sitio(ultimaWeb.wc.getURL()), empresas: Object.entries(ultimaWeb.empresas).sort((a, b) => b[1] - a[1]), ia: Object.keys(ultimaWeb.ia), permitido: permitido(sitio(ultimaWeb.wc.getURL()), ultimaWeb.privada) },
     permitidos: almacen.datos.sitiosPermitidos, ia: Object.entries(almacen.datos.iaBloqueados).sort((a, b) => b[1] - a[1]), iaPermitidos: almacen.datos.iaPermitidos,
@@ -463,6 +477,15 @@ const ACC = {
     secreto = crypto.randomBytes(32); permisos.clear();
     for (const s of [normal, privada]) { await s.clearStorageData(); await s.clearCache(); await s.clearAuthCache(); await s.closeAllConnections(); }
     for (const p of pestanas) if (!interna(p.wc.getURL())) p.wc.reload();
+  },
+  sistema: ({ on, id }) => {
+    if (typeof on === 'boolean') aj().sistemaOn = on;
+    if (id && sistemas.buscar(id)) aj().sistemaId = id;
+    almacen.guardar();
+    const sis = sistemaActivo();
+    for (const s of [normal, privada]) s.setUserAgent(sis ? sis.ua : app.userAgentFallback);
+    for (const p of pestanas) if (!interna(p.wc.getURL())) p.wc.reload();
+    avisar();
   },
 };
 ipcMain.handle('pagina', async (e, accion, d) => {
