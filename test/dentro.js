@@ -58,6 +58,7 @@ module.exports = (F) => app.whenReady().then(async () => {
     // userAgentData solo existe en HTTPS; si está, debe cuadrar. ('sin-uad' = este sitio es HTTP)
     ver('alta entropía coherente (si hay userAgentData)', await js("(navigator.userAgentData?navigator.userAgentData.getHighEntropyValues(['platformVersion']).then(r=>r.platformVersion):Promise.resolve('sin-uad'))").then((r) => r === '15.0.0' || r === 'sin-uad'));
     ver('pantalla de escritorio y sin táctil', await js('screen.width') === 1920 && await js('navigator.maxTouchPoints') === 0);
+    await cap('barra-sistema');
     { const r = await js(gl); ver('WebGL de Windows (si hay)', r === 'sin-webgl' || /NVIDIA/.test(r), r); }
     F.ACC.sistema({ on: true, id: 'android' }); await ir('http://uno.prueba:8099/and');
     ver('UA de Android móvil', /Android 14; Pixel 8/.test(cab['/and']['user-agent']) && cab['/and']['sec-ch-ua-mobile'] === '?1');
@@ -66,6 +67,7 @@ module.exports = (F) => app.whenReady().then(async () => {
     ver('UA de iPhone (Safari)', /iPhone; CPU iPhone OS/.test(cab['/ios']['user-agent']) && /Safari\/604/.test(cab['/ios']['user-agent']));
     ver('iOS sin client hints', cab['/ios']['sec-ch-ua'] === undefined && cab['/ios']['sec-ch-ua-platform'] === undefined);
     ver('iOS sin userAgentData y plataforma iPhone', await js('navigator.userAgentData') === undefined && await js('navigator.platform') === 'iPhone');
+    for (const sid of ['windows', 'mac', 'linux', 'android', 'ios', 'harmony']) { F.ACC.sistema({ on: true, id: sid }); await espera(260); await cap('sis-' + sid); }
     F.ACC.sistema({ on: false, id: 'windows' }); await ir('http://uno.prueba:8099/real');
     ver('apagado vuelve al equipo real', !/Win64; x64\) AppleWebKit.*Chrome|Pixel 8|iPhone; CPU/.test(cab['/real']['user-agent']) && cab['/real']['sec-ch-ua-platform'] !== '"Windows"', cab['/real']['user-agent']);
     ver('atrás', (F.ORDENES.atras(), await hasta(() => F.activa.wc.getURL().includes('uno.prueba')))); await hasta(() => !F.activa.wc.isLoading());

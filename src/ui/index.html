@@ -8,6 +8,12 @@
 <symbol id="escudo" viewBox="0 0 20 20"><path d="M10 2.500l6 2v5c0 4-2.500 6.500-6 8-3.500-1.500-6-4-6-8v-5z"/></symbol>
 <symbol id="huella" viewBox="0 0 20 20"><path d="M4 8a6 6 0 0 1 12 0v3M7 16c-.6-2-.8-4-.8-7a3.800 3.800 0 0 1 7.600 0c0 3-.2 5-.8 7M10 9c0 3 0 5-.4 8"/></symbol>
 <symbol id="bajar" viewBox="0 0 20 20"><path d="M10 3v9M6 9l4 4 4-4M4 16h12"/></symbol><symbol id="llave" viewBox="0 0 20 20"><circle cx="7" cy="13" r="3.500"/><path d="M9.500 10.500L16 4M13 7l2.500 2.500"/></symbol><symbol id="menu" viewBox="0 0 20 20"><path d="M3 6h14M3 10h14M3 14h14"/></symbol>
+<symbol id="sis-windows" viewBox="0 0 20 20"><rect x="3" y="3" width="6" height="6" rx="1"/><rect x="11" y="3" width="6" height="6" rx="1"/><rect x="3" y="11" width="6" height="6" rx="1"/><rect x="11" y="11" width="6" height="6" rx="1"/></symbol>
+<symbol id="sis-mac" viewBox="0 0 20 20"><path d="M10 8.2c-1.6-1.4-4.2-.4-4.2 2.3 0 2.6 1.9 5.7 4.2 5.7s4.2-3.1 4.2-5.7c0-2.7-2.6-3.7-4.2-2.3z"/><path d="M10 8.2c0-1.7 1.2-2.9 2.9-2.9"/></symbol>
+<symbol id="sis-linux" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M6.5 8.5l2.2 2-2.2 2M10.5 12.5h3.5"/></symbol>
+<symbol id="sis-android" viewBox="0 0 20 20"><rect x="5" y="7.5" width="10" height="8.5" rx="2.5"/><path d="M6.8 7.2L5.6 5M13.2 7.2L14.4 5"/><path d="M8.6 11h.01M11.4 11h.01"/></symbol>
+<symbol id="sis-ios" viewBox="0 0 20 20"><rect x="6" y="3" width="8" height="14" rx="2.2"/><path d="M8.6 4.4h2.8M10 14.6h.01"/></symbol>
+<symbol id="sis-harmony" viewBox="0 0 20 20"><rect x="6" y="3" width="8" height="14" rx="2.2"/><path d="M10 7.2v5.6M7.6 10h4.8M8.4 8.4l3.2 3.2M11.6 8.4l-3.2 3.2"/></symbol>
 </defs></svg>
 <header id="tira"><div id="pestanas" role="tablist" aria-label="Pestañas"></div><button id="nueva" title="Nueva pestaña" aria-label="Nueva pestaña"><svg><use href="#mas"/></svg></button></header>
 <nav id="barra">
@@ -16,7 +22,7 @@
 <form id="caja"><span id="seguro"></span><input id="url" list="sugerencias" placeholder="Busca o escribe una dirección" aria-label="Dirección" autocomplete="off" spellcheck="false"><datalist id="sugerencias"></datalist>
 <button type="button" id="bloqueados" title="Ver quién intentó rastrearte en esta página"></button><button type="button" id="b-clave" title="Rellenar contraseña guardada" aria-label="Rellenar contraseña guardada"><svg><use href="#llave"/></svg></button><button type="button" id="b-marcar" title="Guardar en favoritos" aria-label="Guardar en favoritos"><svg><use href="#estrella"/></svg></button></form>
 <button id="b-bajar" title="Descargas" aria-label="Descargas"><svg><use href="#bajar"/></svg></button>
-<button id="b-huella" class="con"><svg><use href="#huella"/></svg><span>Antideteck</span></button><button id="b-vpn" class="con"><svg><use href="#escudo"/></svg><span>VPN</span><img id="bandera" alt="" hidden></button>
+<button id="b-huella" class="con"><svg><use href="#huella"/></svg><span>Antideteck</span><span id="b-sistema" class="ind" hidden><svg class="sico"><use href="#sis-windows"/></svg><span id="b-sistema-txt"></span></span></button><button id="b-vpn" class="con"><svg><use href="#escudo"/></svg><span>VPN</span><img id="bandera" alt="" hidden></button>
 <button id="b-menu" title="Menú" aria-label="Menú"><svg><use href="#menu"/></svg></button></nav>
 <form id="aviso" hidden role="alert"><img id="av-logo" src="../paginas/ave.png" alt="" hidden><span id="av-texto"></span><input id="av-usuario" placeholder="Usuario" aria-label="Usuario" autocomplete="off"><input id="av-clave" type="password" placeholder="Contraseña" aria-label="Contraseña" autocomplete="off"><button id="av-si"></button><button type="button" id="av-nunca"></button><button type="button" id="av-no"></button></form>
 <form id="buscar" hidden><input id="q" placeholder="Buscar en la página" aria-label="Buscar en la página" spellcheck="false"><span id="cuenta"></span><button type="button" id="q-antes">Anterior</button><button>Siguiente</button><button type="button" id="q-cerrar" aria-label="Cerrar búsqueda"><svg><use href="#x"/></svg></button></form>

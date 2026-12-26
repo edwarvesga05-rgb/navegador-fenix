@@ -31,7 +31,10 @@ fenix.alEstado((s) => {
   }
   $('b-clave').style.display = s.claves ? '' : 'none'; $('b-menu').classList.toggle('si', s.actualizar);
   $('b-bajar').classList.toggle('si', s.bajando > 0);
-  $('b-huella').classList.toggle('si', s.antidetect); $('b-huella').title = 'Antideteck Fénix: ' + (s.antidetect ? 'activado' : 'desactivado');
+  $('b-huella').classList.toggle('si', s.antidetect);
+  const si = $('b-sistema'), SIS = { windows: 'Windows', mac: 'Mac', linux: 'Linux', android: 'Android', ios: 'iPhone', harmony: 'HarmonyOS' };
+  if (s.sistema) { si.querySelector('use').setAttribute('href', '#sis-' + s.sistema.id); $('b-sistema-txt').textContent = SIS[s.sistema.id] || s.sistema.nombre; si.hidden = false; $('b-huella').title = 'Antideteck Fénix activado · las páginas te ven como ' + s.sistema.nombre; }
+  else { si.hidden = true; $('b-huella').title = 'Antideteck Fénix: ' + (s.antidetect ? 'activado' : 'desactivado'); }
   const v = s.vpn, b = $('b-vpn');
   b.className = 'con ' + ({ conectada: 'si', conectando: 'espera', error: 'mal' }[v.fase] || '');
   b.children[1].textContent = { conectada: 'VPN ' + (v.pais || 'activa'), conectando: 'Conectando…', error: 'VPN: bloqueado' }[v.fase] || 'VPN';

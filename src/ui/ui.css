@@ -30,3 +30,4 @@ button:disabled{opacity:.35}:focus-visible{outline:2px solid var(--brasa);outlin
 #av-logo{width:32px;height:32px;border-radius:7px;flex:none}#aviso.ia{background:#14261a;color:#f1ead2;border-top-color:#e5ab2e}#aviso.ia #av-texto{flex:1;font-weight:600}#aviso.ia button:hover{background:#fff2}#aviso.ia #av-si{color:#18241b}
 .p.privada{width:236px;flex-basis:236px}
 #bandera{width:24px;height:16px;border-radius:3px;box-shadow:0 0 0 1px #0003;flex:none}#bandera[hidden]{display:none}
+.ind{display:inline-flex;align-items:center;margin-left:6px;padding:1px 7px 1px 5px;border-radius:7px;background:#1d6b451f;color:#1d6b45;font-size:12px;font-weight:600;line-height:1.5}.ind .sico{width:13px;height:13px;margin-right:3px;stroke-width:1.7}.ind[hidden]{display:none}

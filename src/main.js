@@ -303,7 +303,7 @@ function avisar() {
       activa: activa?.id, url, cargando: !!activa?.cargando, privada: !!activa?.privada,
       atras: !!activa?.wc.navigationHistory.canGoBack(), adelante: !!activa?.wc.navigationHistory.canGoForward(),
       favorita: almacen.datos.favoritos.some((f) => f.url === url), marcable: /^https?:/.test(url), bloqueados: activa?.bloqueados || 0, permitido: !!activa && /^https?:/.test(url) && aj().bloqueador && permitido(sitio(url), activa.privada),
-      vpn: vpn.estado, antidetect: aj().antidetect, aviso: ((a) => a && { id: a.id, ia: !!a.ia, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
+      vpn: vpn.estado, antidetect: aj().antidetect, sistema: ((s) => s && { id: s.id, nombre: s.nombre, movil: !!s.movil })(sistemaActivo()), aviso: ((a) => a && { id: a.id, ia: !!a.ia, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
       bajando: descargas.filter((d) => d.item).length,
     });
     win.setTitle(`${activa ? tituloDe(activa) : 'Nueva pestaña'} - Navegador Fénix`);
