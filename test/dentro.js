@@ -142,12 +142,12 @@ module.exports = (F) => app.whenReady().then(async () => {
     await ir('http://uno.prueba:8099/a');
 
     // Cuenta por países: proxy falso que exige usuario__cr.xx
-    let vistos = []; const zonas = { jp: ['JP', 'Asia/Tokyo'], co: ['CO', 'America/Bogota'] };
+    let vistos = []; const zonas = { jp: ['JP', 'Asia/Tokyo', 'Tokyo', 'Tokyo'], co: ['CO', 'America/Bogota', 'Bogotá', 'Cundinamarca'] };
     const px = http.createServer((q, r) => {
       const a = Buffer.from((q.headers['proxy-authorization'] || '').replace('Basic ', ''), 'base64').toString(), m = a.match(/^ana__cr\.(\w\w):buena$/); vistos.push(a);
       if (!m) { r.writeHead(407, { 'proxy-authenticate': 'Basic realm="x"' }); return r.end(); }
-      const [c, tz] = zonas[m[1]]; cab['px' + new URL(q.url).pathname] = q.headers;
-      if (q.url.includes('/zona')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ success: true, country_code: c, timezone: { id: tz } })); }
+      const [c, tz, ciudad, region] = zonas[m[1]]; cab['px' + new URL(q.url).pathname] = q.headers;
+      if (q.url.includes('/zona')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ success: true, country_code: c, timezone: { id: tz }, city: ciudad, region })); }
       if (q.url.includes('/trace')) return r.end(`ip=9.9.9.${m[1].charCodeAt(0)}\nloc=${c}\n`);
       r.setHeader('content-type', 'text/html'); r.end('<script>T=[new Date(2026,0,1,12).getTimezoneOffset(),Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.language]</script>por ' + c);
     }).listen(8098);
@@ -156,10 +156,12 @@ module.exports = (F) => app.whenReady().then(async () => {
     ver('clave mala: avisa y bloquea', F.vpn.estado.fase === 'error' && /contraseña/.test(F.vpn.estado.mensaje), JSON.stringify(F.vpn.estado)); ver('no insiste con clave mala', vistos.length < 8, vistos.length); await F.vpn.desconectar();
     await F.ACC.vpnGuardar({ id: idm, tipo: 'pais', host: '127.0.0.1', puerto: 8098, usuario: 'ana', clave: 'buena', pais: 'jp' }); await F.vpn.conectar(F.elegido());
     ver('conecta por país', F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'JP', JSON.stringify(F.vpn.estado));
+    ver('informa la ciudad/región de salida', F.vpn.estado.ciudad === 'Tokyo' && F.vpn.estado.region === 'Tokyo', JSON.stringify(F.vpn.estado));
     ver('bandera del país de la VPN', await hasta(() => F.ui.webContents.executeJavaScript('(()=>{const i=document.getElementById("bandera");return !i.hidden&&i.naturalWidth>0&&i.src.endsWith("/JP.svg")})()'), 5000)); await cap('bandera');
     F.ir('http://tienda.inventada/h'); await hasta(() => js('typeof T === "object" && document.body.innerText.includes("por JP")')); const T = await js('T'); ver('hora e idioma del país', T[0] === -540 && T[1] === 'Asia/Tokyo' && T[2] === 'ja-JP', JSON.stringify(T)); ver('cabecera de idioma', /^ja-JP/.test(cab['px/h']['accept-language']), cab['px/h']['accept-language']);
     const FD = await js('[new Date("2026-06-01T00:00:00Z").getHours(), String(new Date(0)), new Date() instanceof Date, Date.toString().includes("native"), (()=>{const f=document.createElement("iframe");document.body.append(f);return new f.contentWindow.Date(0).getHours()})()]'); ver('fechas coherentes, también en marcos vacíos', FD[0] === 9 && FD[1].includes('GMT+0900') && FD[2] && FD[3] && FD[4] === 9, JSON.stringify(FD));
     F.ORDENES.interna('vpn'); await hasta(() => js('!!document.querySelector(".pais")')); await cap('paises');
+    ver('la pantalla muestra la ciudad de salida', await hasta(() => js('document.querySelector(".estado b")?.textContent.includes("Tokyo")'), 3000));
     await F.ACC.vpnPais('co'); await hasta(() => F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'CO'); ver('cambia de país al vuelo', F.vpn.estado.pais === 'CO', JSON.stringify(F.vpn.estado));
     await F.vpn.desconectar(); await ir('http://uno.prueba:8099/tz'); ver('sin VPN no hay bandera', await F.ui.webContents.executeJavaScript('document.getElementById("bandera").hidden')); ver('al desconectar vuelve tu hora', (await js('Intl.DateTimeFormat().resolvedOptions().timeZone')) === Intl.DateTimeFormat().resolvedOptions().timeZone); F.ORDENES.interna('antideteck'); await hasta(() => js('document.querySelectorAll("table tr").length > 0')); await cap('quien'); await F.ACC.vpnOlvidar(idm); ver('quitar servidor', !F.almacen.leerVpn().lista.length);
 

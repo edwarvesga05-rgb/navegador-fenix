@@ -8,7 +8,7 @@ const { EventEmitter } = require('events');
 const NEGRO = 'socks5://127.0.0.1:9'; // destino muerto: con kill switch nada sale directo
 const vpn = new EventEmitter();
 let sesiones = [], proceso = null, turno = 0, reintentos = 0, conf = null, opciones = {};
-vpn.estado = { fase: 'apagada', ip: '', pais: '', antes: '', zona: '', idioma: '', mensaje: '', bloqueando: false };
+vpn.estado = { fase: 'apagada', ip: '', pais: '', antes: '', zona: '', idioma: '', ciudad: '', region: '', mensaje: '', bloqueando: false };
 const intentos = new Map();
 
 const poner = (c) => { Object.assign(vpn.estado, c); vpn.emit('cambio', vpn.estado); };
@@ -117,10 +117,10 @@ vpn.credenciales = (clave) => {
 let rechazado = false;
 async function zonaHoraria(s) {
   try {
-    const j = JSON.parse(await pedir(s, vpn.urlZona || 'https://ipwho.is/?fields=success,country_code,timezone', 8000));
+    const j = JSON.parse(await pedir(s, vpn.urlZona || 'https://ipwho.is/?fields=success,country_code,timezone,city,region', 8000));
     const z = j.timezone && j.timezone.id; new Intl.DateTimeFormat('en', { timeZone: z || 'x' });
-    return { zona: z, idioma: idiomaDe(j.country_code), pais: j.country_code };
-  } catch { return { zona: '', idioma: '' }; }
+    return { zona: z, idioma: idiomaDe(j.country_code), pais: j.country_code, ciudad: j.city || '', region: j.region || '' };
+  } catch { return { zona: '', idioma: '', ciudad: '', region: '' }; }
 }
 
 vpn.conectar = async (c, { automatica = false } = {}) => {
@@ -134,7 +134,7 @@ vpn.conectar = async (c, { automatica = false } = {}) => {
     try { antes = (await ipPublica(sesiones[0])).ip; } catch {}
     if (mio !== turno) return;
   } else antes = vpn.estado.antes;
-  poner({ fase: 'conectando', mensaje: '', ip: '', pais: '', zona: '', idioma: '', antes, bloqueando: true });
+  poner({ fase: 'conectando', mensaje: '', ip: '', pais: '', zona: '', idioma: '', ciudad: '', region: '', antes, bloqueando: true });
   await proxy(NEGRO);
   try {
     let reglas;
@@ -150,7 +150,7 @@ vpn.conectar = async (c, { automatica = false } = {}) => {
     if (mio !== turno) return;
     reintentos = 0;
     const pais = r.pais || z.pais || '', otro = c.tipo === 'pais' && c.pais && pais && pais.toLowerCase() !== c.pais;
-    poner({ fase: 'conectada', ip: r.ip, pais, zona: z.zona, idioma: z.idioma, bloqueando: false,
+    poner({ fase: 'conectada', ip: r.ip, pais, zona: z.zona, idioma: z.idioma, ciudad: z.ciudad || '', region: z.region || '', bloqueando: false,
       mensaje: antes && antes === r.ip ? 'El servidor responde, pero tu IP pública no cambió.' : otro ? 'El servidor te dio una IP de otro país. Vuelve a conectar o prueba con otro.' : '' });
   } catch (e) {
     if (mio !== turno) return;
@@ -161,7 +161,7 @@ async function fallo(mensaje) {
   matar();
   const bloquear = opciones.killSwitch();
   await proxy(bloquear ? NEGRO : null);
-  poner({ fase: bloquear ? 'error' : 'apagada', ip: '', pais: '', zona: '', idioma: '', mensaje, bloqueando: bloquear });
+  poner({ fase: bloquear ? 'error' : 'apagada', ip: '', pais: '', zona: '', idioma: '', ciudad: '', region: '', mensaje, bloqueando: bloquear });
 }
 async function caida() {
   if (reintentos++ < 3) { poner({ fase: 'conectando', mensaje: 'Se cayó la conexión. Reconectando…', bloqueando: true }); return vpn.conectar(conf, { automatica: true }); }
@@ -170,7 +170,7 @@ async function caida() {
 vpn.desconectar = async () => {
   ++turno; matar();
   await proxy(null);
-  poner({ fase: 'apagada', ip: '', pais: '', zona: '', idioma: '', antes: '', mensaje: '', bloqueando: false });
+  poner({ fase: 'apagada', ip: '', pais: '', zona: '', idioma: '', ciudad: '', region: '', antes: '', mensaje: '', bloqueando: false });
 };
 vpn.cerrar = () => { ++turno; matar(); };
 module.exports = vpn;
