@@ -24,6 +24,7 @@ object Vpn {
   var alCambiar: (Estado) -> Unit = {}
   var urlPrueba = "https://www.cloudflare.com/cdn-cgi/trace"
   var urlZona = "https://ipwho.is/?fields=success,country_code,timezone,city,region"
+  var urlZona2 = "https://ipapi.co/json/" // respaldo si ipwho.is no da ciudad
   val activa get() = estado.fase != "apagada"
   private const val NEGRO = "socks://127.0.0.1:9" // destino muerto: con kill switch nada sale directo
   private val turno = AtomicInteger(); private var reintentos = 0
@@ -134,6 +135,7 @@ object Vpn {
         val (ip, loc) = ipPublica(false); if (mio != turno.get()) return@thread // solo se marca "conectada" con tráfico real
         var zona = ""; var pais = loc; var ciudad = ""; var region = ""
         try { val j = JSONObject(pedir(urlZona, 8000)); zona = j.getJSONObject("timezone").getString("id").takeIf { it in TimeZone.getAvailableIDs() } ?: ""; pais = pais.ifEmpty { j.optString("country_code") }; ciudad = j.optString("city"); region = j.optString("region") } catch (e: Exception) {}
+        if (ciudad.isEmpty()) try { val j = JSONObject(pedir(urlZona2, 8000)); if (zona.isEmpty()) zona = j.optString("timezone").takeIf { it in TimeZone.getAvailableIDs() } ?: ""; if (pais.isEmpty()) pais = j.optString("country_code"); ciudad = j.optString("city"); region = region.ifEmpty { j.optString("region") } } catch (e: Exception) {}
         if (mio != turno.get()) return@thread
         reintentos = 0; val pedido = c.optString("pais")
         poner(Estado("conectada", ip, pais, antes, zona, if (zona.isEmpty()) "" else Bloqueador.idioma(pais), ciudad, region, when {
