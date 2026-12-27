@@ -81,10 +81,17 @@ const P = {
     };
     const PROXY = [['socks5', 'SOCKS5'], ['http', 'HTTP'], ['https', 'HTTPS']];
     pintar(titulo('VPN Fénix', 'Lleva por tu servidor todo el tráfico de este navegador. Las demás aplicaciones del computador no pasan por aquí.'),
-      el('img', { className: 'logovpn ' + (v.fase === 'conectada' ? 'on' : 'off'), src: 'fenix.png', alt: '', width: 110, height: 110 }),
-      el('div', { className: 'estado ' + v.fase, role: 'status' }, el('div', { className: 'c' }, el('b', {}, t[0]), el('p', {}, t[1]), v.fase === 'conectada' && v.mensaje ? el('p', {}, v.mensaje) : null),
-        v.fase === 'error' && g ? el('button', { onclick: intentar(() => pedir('vpnConectar')) }, 'Reintentar') : null,
-        g || !apagada ? el('button', { onclick: intentar(() => pedir(apagada ? 'vpnConectar' : 'vpnDesconectar')) }, apagada ? 'Conectar' : 'Desconectar') : null), apagada && v.mensaje ? el('p', { className: 'mal' }, v.mensaje) : null, err,
+      (() => {
+        const accion = (v.fase === 'conectada' || v.fase === 'conectando') ? 'vpnDesconectar' : (g ? 'vpnConectar' : null);
+        return el('div', { className: 'vpnpanel ' + v.fase, role: 'status' },
+          el('button', { className: 'medalla' + (v.fase === 'conectada' ? ' on' : '') + (v.fase === 'conectando' ? ' cargando' : ''), title: accion === 'vpnDesconectar' ? 'Desconectar' : accion ? 'Conectar' : 'Agrega un servidor abajo', disabled: !accion, onclick: accion ? intentar(() => pedir(accion)) : undefined },
+            el('img', { className: 'logovpn', src: 'fenix.png', alt: '' })),
+          el('b', { className: 'vpntitulo' }, t[0]),
+          el('p', { className: 'vpnsub' }, t[1]),
+          v.fase === 'conectada' && v.mensaje ? el('p', { className: 'vpnsub' }, v.mensaje) : null,
+          apagada && v.mensaje ? el('p', { className: 'vpnsub mal' }, v.mensaje) : null);
+      })(),
+      err,
       g?.tipo === 'pais' ? [el('h2', {}, 'País de salida'), menuPaises(g.pais, (c) => intentar(() => pedir('vpnPais', c))())] : null,
       el('h2', {}, 'Servidores'),
       d.servidores.map((s) => el('div', { className: 'fila' }, el('div', { className: 'c' }, s.nombre, el('small', {}, s.tipo === 'wireguard' ? 'WireGuard, cifrado' : s.tipo === 'pais' ? `Cuenta por países: ${pais(s.pais)}` : `Proxy ${s.tipo.toUpperCase()}`)),

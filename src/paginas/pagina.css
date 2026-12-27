@@ -31,7 +31,21 @@ body.inicio{background:var(--vino);color:#f4efdc}.inicio main{max-width:640px;mi
 .inicio .pie{margin:26px auto 0;color:#b9c7b3;font-size:14px}
 @media(max-width:560px){form.campos{grid-template-columns:1fr}.fila{flex-wrap:wrap}}
 
-/* Logo del fénix en la pantalla de VPN: a color (encendido) cuando conecta, gris cuando apaga */
-.logovpn{display:block;width:110px;height:110px;border-radius:50%;margin:2px 0 20px;transition:filter .5s ease,box-shadow .5s ease,opacity .5s ease}
-.logovpn.off{filter:grayscale(1) brightness(.82) contrast(.95);opacity:.68}
-.logovpn.on{filter:saturate(1.08);box-shadow:0 0 26px 3px rgba(255,120,30,.55),0 0 10px rgba(255,205,100,.6)}
+/* Panel de VPN centrado: el fénix es el botón de conectar (medallón). A color con brillo al conectar, gris al apagar. */
+.vpnpanel{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;margin:18px 0 30px}
+.medalla{width:160px;height:160px;border-radius:50%;border:0;cursor:pointer;padding:0;display:grid;place-items:center;background:radial-gradient(circle,#3a2a0e 48%,#160f05 100%);box-shadow:0 0 0 4px #5b4a1c,inset 0 0 18px rgba(0,0,0,.55);transition:box-shadow .45s ease}
+.medalla:disabled{cursor:default}
+.medalla .logovpn{display:block;width:118px;height:118px;border-radius:50%;filter:grayscale(1) brightness(.62);transition:filter .45s ease}
+.medalla.on{box-shadow:0 0 0 4px #e7b93a,0 0 34px rgba(255,122,26,.7),0 0 70px rgba(255,75,18,.3)}
+.medalla.on .logovpn{filter:none}
+.medalla:not(:disabled):hover{box-shadow:0 0 0 4px #e7b93a,0 0 16px rgba(255,122,26,.4)}
+.medalla.cargando{animation:pulso 1.1s infinite}
+@keyframes pulso{50%{box-shadow:0 0 0 4px #e7b93a,0 0 18px rgba(255,122,26,.4)}}
+.vpntitulo{margin-top:8px;font-size:21px;font-weight:700;letter-spacing:-.01em}
+.vpnpanel.conectada .vpntitulo{color:#17693c}
+.vpnpanel.apagada .vpntitulo{color:#b06a1a}
+.vpnpanel.error .vpntitulo{color:var(--rojo)}
+.vpnpanel.conectando .vpntitulo{color:var(--suave)}
+.vpnsub{color:var(--suave);margin:0;max-width:440px}
+.vpnsub.mal{color:var(--rojo)}
+.vpnbtns{margin-top:12px;display:flex;gap:10px;justify-content:center}
