@@ -17,13 +17,13 @@ import kotlin.concurrent.thread
 
 /** VPN Fénix: lleva todo el tráfico del navegador por WireGuard o por un proxy. */
 object Vpn {
-  data class Estado(val fase: String = "apagada", val ip: String = "", val pais: String = "", val antes: String = "", val zona: String = "", val idioma: String = "", val mensaje: String = "", val bloqueando: Boolean = false) {
-    fun json(): JSONObject = JSONObject().put("fase", fase).put("ip", ip).put("pais", pais).put("antes", antes).put("zona", zona).put("idioma", idioma).put("mensaje", mensaje).put("bloqueando", bloqueando)
+  data class Estado(val fase: String = "apagada", val ip: String = "", val pais: String = "", val antes: String = "", val zona: String = "", val idioma: String = "", val ciudad: String = "", val region: String = "", val mensaje: String = "", val bloqueando: Boolean = false) {
+    fun json(): JSONObject = JSONObject().put("fase", fase).put("ip", ip).put("pais", pais).put("antes", antes).put("zona", zona).put("idioma", idioma).put("ciudad", ciudad).put("region", region).put("mensaje", mensaje).put("bloqueando", bloqueando)
   }
   @Volatile var estado = Estado(); private set
   var alCambiar: (Estado) -> Unit = {}
   var urlPrueba = "https://www.cloudflare.com/cdn-cgi/trace"
-  var urlZona = "https://ipwho.is/?fields=success,country_code,timezone"
+  var urlZona = "https://ipwho.is/?fields=success,country_code,timezone,city,region"
   val activa get() = estado.fase != "apagada"
   private const val NEGRO = "socks://127.0.0.1:9" // destino muerto: con kill switch nada sale directo
   private val turno = AtomicInteger(); private var reintentos = 0
@@ -132,11 +132,11 @@ object Vpn {
         ayudante(c, mio); if (mio != turno.get()) return@thread
         proxy("socks://127.0.0.1:$puerto")
         val (ip, loc) = ipPublica(false); if (mio != turno.get()) return@thread // solo se marca "conectada" con tráfico real
-        var zona = ""; var pais = loc
-        try { val j = JSONObject(pedir(urlZona, 8000)); zona = j.getJSONObject("timezone").getString("id").takeIf { it in TimeZone.getAvailableIDs() } ?: ""; pais = pais.ifEmpty { j.optString("country_code") } } catch (e: Exception) {}
+        var zona = ""; var pais = loc; var ciudad = ""; var region = ""
+        try { val j = JSONObject(pedir(urlZona, 8000)); zona = j.getJSONObject("timezone").getString("id").takeIf { it in TimeZone.getAvailableIDs() } ?: ""; pais = pais.ifEmpty { j.optString("country_code") }; ciudad = j.optString("city"); region = j.optString("region") } catch (e: Exception) {}
         if (mio != turno.get()) return@thread
         reintentos = 0; val pedido = c.optString("pais")
-        poner(Estado("conectada", ip, pais, antes, zona, if (zona.isEmpty()) "" else Bloqueador.idioma(pais), when {
+        poner(Estado("conectada", ip, pais, antes, zona, if (zona.isEmpty()) "" else Bloqueador.idioma(pais), ciudad, region, when {
           antes.isNotEmpty() && antes == ip -> "El servidor responde, pero tu IP pública no cambió."
           pedido.isNotEmpty() && pais.isNotEmpty() && pais.lowercase() != pedido -> "El servidor te dio una IP de otro país. Vuelve a conectar o prueba con otro."
           else -> "" }))

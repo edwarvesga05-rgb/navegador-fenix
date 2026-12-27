@@ -52,7 +52,7 @@ class PruebaCompleta {
       repeat(cab["content-length"]?.toIntOrNull() ?: 0) { e.read() }; val h = cab["host"].orEmpty(); pedidos += "$h$ruta0" to cab; val ruta = ruta0.substringBefore('?')
       when {
         ruta == "/trace" -> enviar("200 OK", "text/plain", (if (proxy) "ip=9.9.9.${pais[0].code}\nloc=${pais.uppercase()}\n" else "ip=200.1.2.3\nloc=CO\n").toByteArray())
-        ruta == "/zona" -> enviar("200 OK", "application/json", """{"success":true,"country_code":"${pais.uppercase()}","timezone":{"id":"${if (pais == "jp") "Asia/Tokyo" else "America/Bogota"}"}}""".toByteArray())
+        ruta == "/zona" -> enviar("200 OK", "application/json", """{"success":true,"country_code":"${pais.uppercase()}","timezone":{"id":"${if (pais == "jp") "Asia/Tokyo" else "America/Bogota"}"},"city":"${if (pais == "jp") "Tokyo" else "Soacha"}","region":"${if (pais == "jp") "Tokyo" else "Cundinamarca"}"}""".toByteArray())
         ruta == "/archivo" -> enviar("200 OK", "text/plain", "hola".toByteArray(), "Content-Disposition: attachment; filename=\"hola.txt\"\r\n")
         ruta == "/marco" -> enviar("200 OK", "text/html", "<script>parent.postMessage(navigator.hardwareConcurrency,'*')</script>".toByteArray(), "Set-Cookie: ajena=1; Max-Age=9999\r\n")
         else -> enviar("200 OK", "text/html; charset=utf-8", html(ruta0).toByteArray(), "Set-Cookie: propia=1; Max-Age=9999\r\n")
@@ -144,6 +144,7 @@ class PruebaCompleta {
     Vpn.urlPrueba = "http://ip.inventada/trace"; Vpn.urlZona = "http://zona.inventada/zona"; val id = Datos.guardarServidor(Vpn.validar(cta)); ui { Vpn.conectar(Datos.elegido()!!) }
     ver("clave mala: avisa y bloquea", vpnHasta("error") && "contraseña" in Vpn.estado.mensaje, Vpn.estado); ui { nav.ir("https://example.com/?bloqueo") }; ver("kill switch: un sitio real no abre", hasta { ui { nav.activa!!.interna } == "error" }, ui { nav.activa!!.url })
     Datos.guardarServidor(Vpn.validar(cta.put("clave", "buena").put("usuario", "ana")), id); ver("conecta por país", vpnHasta("conectada") && Vpn.estado.pais == "JP", Vpn.estado); Thread.sleep(1500)
+    ver("informa la ciudad de salida", Vpn.estado.ciudad == "Tokyo" && Vpn.estado.region == "Tokyo", Vpn.estado)
     ver("navega por la VPN", ir("http://tienda.inventada/h") && vistos.any { "cr.jp:buena tienda.inventada:80" in it }, vistos); ver("hora del país", js("T") == "[-540,\"Asia/Tokyo\",\"en-US\"]", js("T")); ver("sin WebRTC con la VPN", js("rtc") == "\"undefined\"", js("rtc"))
     ver("idioma coherente entre página y petición", pedidos.last { it.first == "tienda.inventada/h" }.second["accept-language"]!!.startsWith("en-US"), pedidos.last { it.first == "tienda.inventada/h" }.second["accept-language"])
     ver("conserva el historial de la pestaña al conectar", ui { nav.activa!!.puedeAtras }); if (Privado.disponible) { ui { nav.nueva(true) }; ver("privada también por la VPN", ir("http://secreta.inventada/p") && vistos.any { "secreta.inventada:80" in it }); ui { nav.cerrar(nav.activa!!) } }

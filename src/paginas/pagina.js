@@ -44,7 +44,7 @@ const P = {
     pintar(marco, el('h1', {}, 'Navegador Fénix'), el('p', { className: 'lema' }, 'Soluciones Fenix · Con Antideteck, VPN e IA'),
       el('form', { onsubmit: (e) => { e.preventDefault(); if (q.value.trim()) pedir('buscar', q.value); } }, q, el('button', { className: 'pri' }, 'Buscar')),
       d.favoritos.length ? el('div', { className: 'sitios' }, d.favoritos.slice(0, 10).map((f) => el('a', { href: f.url, title: f.url }, f.titulo))) : null,
-      el('p', { className: 'pie' }, { conectada: `VPN conectada${d.vpn.pais ? ' en ' + d.vpn.pais : ''}`, conectando: 'VPN conectando…', error: 'VPN caída: navegación bloqueada' }[d.vpn.fase] || 'VPN apagada', ' · ', d.ajustes.antidetect ? 'Antideteck activado' : 'Antideteck desactivado', ' · ', `${d.bloqueados} rastreadores bloqueados en esta sesión`));
+      el('p', { className: 'pie' }, { conectada: `VPN conectada${d.vpn.pais ? ' en ' + ((d.vpn.ciudad || d.vpn.region) ? (d.vpn.ciudad || d.vpn.region) + ', ' : '') + pais(d.vpn.pais) : ''}`, conectando: 'VPN conectando…', error: 'VPN caída: navegación bloqueada' }[d.vpn.fase] || 'VPN apagada', ' · ', d.ajustes.antidetect ? 'Antideteck activado' : 'Antideteck desactivado', ' · ', `${d.bloqueados} rastreadores bloqueados en esta sesión`));
     if (d.ajustes.animar) fuego.encender(ave, marco);
   },
   async favoritos() {
@@ -73,7 +73,7 @@ const P = {
     const d = await pedir('datos'), v = d.vpn, g = d.servidores.find((x) => x.id === d.elegido), err = el('p', { className: 'mal', role: 'alert' });
     const proxyEq = await pedir('proxyEquipo').catch(() => '');
     const intentar = (fn) => async (e) => { e?.preventDefault?.(); err.textContent = ''; try { await fn(); P.vpn(); } catch (x) { err.textContent = x.message; err.scrollIntoView({ block: 'nearest' }); } };
-    const t = { apagada: ['VPN apagada', g ? `Lista para conectar con ${g.nombre}.` : 'Agrega tu cuenta o un servidor para empezar.'], conectando: ['Conectando…', v.mensaje || 'Comprobando que el tráfico salga por el servidor.'], conectada: [`Conectada${v.pais ? ' en ' + pais(v.pais) : ''}`, `Las páginas ven la IP ${v.ip}${v.antes && v.antes !== v.ip ? ', no la tuya (' + v.antes + ')' : ''}.`], error: ['Navegación bloqueada', v.mensaje + ' El kill switch impide que salga tu IP real.'] }[v.fase];
+    const t = { apagada: ['VPN apagada', g ? `Lista para conectar con ${g.nombre}.` : 'Agrega tu cuenta o un servidor para empezar.'], conectando: ['Conectando…', v.mensaje || 'Comprobando que el tráfico salga por el servidor.'], conectada: [`Conectada${v.pais ? ' en ' + ((v.ciudad || v.region) ? (v.ciudad || v.region) + ', ' : '') + pais(v.pais) : ''}`, `Las páginas ven la IP ${v.ip}${v.antes && v.antes !== v.ip ? ', no la tuya (' + v.antes + ')' : ''}.`], error: ['Navegación bloqueada', v.mensaje + ' El kill switch impide que salga tu IP real.'] }[v.fase];
     const apagada = v.fase === 'apagada', ed = d.servidores.find((x) => x.id === editando), campo = (n, i) => el('label', {}, n, i);
     const formulario = (tipos, ini, boton) => {
       const tipo = tipos && el('select', {}, tipos.map(([a, b]) => el('option', { value: a }, b))), host = el('input', { required: true, value: ini.host || '' }), puerto = el('input', { inputMode: 'numeric', required: true, value: ini.puerto || '' }), usuario = el('input', { autocomplete: 'off', value: ini.usuario || '' }), clave = el('input', { type: 'password', autocomplete: 'off', placeholder: ini.tieneClave ? 'Guardada' : '' });
