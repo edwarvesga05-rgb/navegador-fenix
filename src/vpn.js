@@ -115,12 +115,17 @@ vpn.credenciales = (clave) => {
   return [conf.usuario + (conf.tipo === 'pais' && conf.pais ? `__cr.${conf.pais}` : ''), conf.clave];
 };
 let rechazado = false;
+const validarZona = (z) => { try { if (z) new Intl.DateTimeFormat('en', { timeZone: z }); return z || ''; } catch { return ''; } };
 async function zonaHoraria(s) {
-  try {
-    const j = JSON.parse(await pedir(s, vpn.urlZona || 'https://ipwho.is/?fields=success,country_code,timezone,city,region', 8000));
-    const z = j.timezone && j.timezone.id; new Intl.DateTimeFormat('en', { timeZone: z || 'x' });
-    return { zona: z, idioma: idiomaDe(j.country_code), pais: j.country_code, ciudad: j.city || '', region: j.region || '' };
-  } catch { return { zona: '', idioma: '', ciudad: '', region: '' }; }
+  const pedirJSON = async (url) => { try { return JSON.parse(await pedir(s, url, 8000)); } catch { return null; } };
+  const a = await pedirJSON(vpn.urlZona || 'https://ipwho.is/?fields=success,country_code,timezone,city,region');
+  const da = a && { zona: validarZona(a.timezone && a.timezone.id), pais: a.country_code || '', ciudad: a.city || '', region: a.region || '' };
+  if (da && da.ciudad) return { ...da, idioma: idiomaDe(da.pais) };
+  // Respaldo: si ipwho.is falla o no da ciudad, probar ipapi.co (muestra ciudad más seguido).
+  const b = await pedirJSON(vpn.urlZona2 || 'https://ipapi.co/json/');
+  const db = b && { zona: validarZona(b.timezone), pais: b.country_code || '', ciudad: b.city || '', region: b.region || '' };
+  const r = (db && (db.ciudad || db.pais)) ? db : (da || { zona: '', pais: '', ciudad: '', region: '' });
+  return { ...r, idioma: idiomaDe(r.pais) };
 }
 
 vpn.conectar = async (c, { automatica = false } = {}) => {

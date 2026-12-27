@@ -81,6 +81,7 @@ const P = {
     };
     const PROXY = [['socks5', 'SOCKS5'], ['http', 'HTTP'], ['https', 'HTTPS']];
     pintar(titulo('VPN Fénix', 'Lleva por tu servidor todo el tráfico de este navegador. Las demás aplicaciones del computador no pasan por aquí.'),
+      el('img', { className: 'logovpn ' + (v.fase === 'conectada' ? 'on' : 'off'), src: 'fenix.png', alt: '', width: 110, height: 110 }),
       el('div', { className: 'estado ' + v.fase, role: 'status' }, el('div', { className: 'c' }, el('b', {}, t[0]), el('p', {}, t[1]), v.fase === 'conectada' && v.mensaje ? el('p', {}, v.mensaje) : null),
         v.fase === 'error' && g ? el('button', { onclick: intentar(() => pedir('vpnConectar')) }, 'Reintentar') : null,
         g || !apagada ? el('button', { onclick: intentar(() => pedir(apagada ? 'vpnConectar' : 'vpnDesconectar')) }, apagada ? 'Conectar' : 'Desconectar') : null), apagada && v.mensaje ? el('p', { className: 'mal' }, v.mensaje) : null, err,

@@ -162,8 +162,12 @@ module.exports = (F) => app.whenReady().then(async () => {
     const FD = await js('[new Date("2026-06-01T00:00:00Z").getHours(), String(new Date(0)), new Date() instanceof Date, Date.toString().includes("native"), (()=>{const f=document.createElement("iframe");document.body.append(f);return new f.contentWindow.Date(0).getHours()})()]'); ver('fechas coherentes, también en marcos vacíos', FD[0] === 9 && FD[1].includes('GMT+0900') && FD[2] && FD[3] && FD[4] === 9, JSON.stringify(FD));
     F.ORDENES.interna('vpn'); await hasta(() => js('!!document.querySelector(".pais")')); await cap('paises');
     ver('la pantalla muestra la ciudad de salida', await hasta(() => js('document.querySelector(".estado b")?.textContent.includes("Tokyo")'), 3000));
+    ver('el logo del fénix se ve encendido con la VPN', await hasta(() => js('document.querySelector(".logovpn.on") && !document.querySelector(".logovpn.off")'), 3000));
+    if (process.env.FENIX_CAPTURAS) { await espera(800); const im = await F.activa.wc.capturePage(); require('fs').writeFileSync(process.env.FENIX_CAPTURAS + '/vpn-on.png', im.toPNG()); }
     await F.ACC.vpnPais('co'); await hasta(() => F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'CO'); ver('cambia de país al vuelo', F.vpn.estado.pais === 'CO', JSON.stringify(F.vpn.estado));
     await F.vpn.desconectar(); await ir('http://uno.prueba:8099/tz'); ver('sin VPN no hay bandera', await F.ui.webContents.executeJavaScript('document.getElementById("bandera").hidden')); ver('al desconectar vuelve tu hora', (await js('Intl.DateTimeFormat().resolvedOptions().timeZone')) === Intl.DateTimeFormat().resolvedOptions().timeZone); F.ORDENES.interna('antideteck'); await hasta(() => js('document.querySelectorAll("table tr").length > 0')); await cap('quien'); await F.ACC.vpnOlvidar(idm); ver('quitar servidor', !F.almacen.leerVpn().lista.length);
+    F.ORDENES.interna('vpn'); await hasta(() => js('!!document.querySelector(".logovpn.off")'), 3000); ver('el logo del fénix se ve gris sin VPN', await js('!!document.querySelector(".logovpn.off")'));
+    if (process.env.FENIX_CAPTURAS) { await espera(800); const im = await F.activa.wc.capturePage(); require('fs').writeFileSync(process.env.FENIX_CAPTURAS + '/vpn-off.png', im.toPNG()); }
 
     // Código de proxy (solo clientes de confianza): el dueño mete sus credenciales en un código atado al equipo
     const PX = require('../src/proxycodigo');

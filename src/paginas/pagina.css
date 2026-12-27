@@ -30,3 +30,8 @@ body.inicio{background:var(--vino);color:#f4efdc}.inicio main{max-width:640px;mi
 .sitios{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:24px}.sitios a{color:#f4efdc;text-decoration:none;background:#27452f;border-radius:9px;padding:8px 14px;max-width:190px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sitios a:hover{background:#345a3e}
 .inicio .pie{margin:26px auto 0;color:#b9c7b3;font-size:14px}
 @media(max-width:560px){form.campos{grid-template-columns:1fr}.fila{flex-wrap:wrap}}
+
+/* Logo del fénix en la pantalla de VPN: a color (encendido) cuando conecta, gris cuando apaga */
+.logovpn{display:block;width:110px;height:110px;border-radius:50%;margin:2px 0 20px;transition:filter .5s ease,box-shadow .5s ease,opacity .5s ease}
+.logovpn.off{filter:grayscale(1) brightness(.82) contrast(.95);opacity:.68}
+.logovpn.on{filter:saturate(1.08);box-shadow:0 0 26px 3px rgba(255,120,30,.55),0 0 10px rgba(255,205,100,.6)}
