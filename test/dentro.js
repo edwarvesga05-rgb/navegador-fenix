@@ -162,6 +162,11 @@ module.exports = (F) => app.whenReady().then(async () => {
     const FD = await js('[new Date("2026-06-01T00:00:00Z").getHours(), String(new Date(0)), new Date() instanceof Date, Date.toString().includes("native"), (()=>{const f=document.createElement("iframe");document.body.append(f);return new f.contentWindow.Date(0).getHours()})()]'); ver('fechas coherentes, también en marcos vacíos', FD[0] === 9 && FD[1].includes('GMT+0900') && FD[2] && FD[3] && FD[4] === 9, JSON.stringify(FD));
     F.ORDENES.interna('vpn'); await hasta(() => js('!!document.querySelector(".pais")')); await cap('paises');
     ver('la pantalla muestra la ciudad de salida', await hasta(() => js('document.querySelector(".vpntitulo")?.textContent.includes("Tokyo")'), 3000));
+    await js("(()=>{const q=document.querySelector('.pais input');q.value='.st';q.dispatchEvent(new Event('input'));return 1})()");
+    ver('busca país por código con punto (.st)', await hasta(() => js("[...document.querySelectorAll('.pais option')].some(o=>o.value==='st')"), 2000));
+    await js("(()=>{const q=document.querySelector('.pais input');q.value='mx';q.dispatchEvent(new Event('input'));return 1})()");
+    ver('busca país por código sin punto (mx)', await hasta(() => js("[...document.querySelectorAll('.pais option')].some(o=>o.value==='mx'&&o.textContent.includes('.mx'))"), 2000));
+    await js("(()=>{const q=document.querySelector('.pais input');q.value='';q.dispatchEvent(new Event('input'));return 1})()");
     ver('el logo del fénix se ve encendido con la VPN', await hasta(() => js('!!document.querySelector(".medalla.on")'), 3000));
     if (process.env.FENIX_CAPTURAS) { await espera(800); const im = await F.activa.wc.capturePage(); require('fs').writeFileSync(process.env.FENIX_CAPTURAS + '/vpn-on.png', im.toPNG()); }
     await F.ACC.vpnPais('co'); await hasta(() => F.vpn.estado.fase === 'conectada' && F.vpn.estado.pais === 'CO'); ver('cambia de país al vuelo', F.vpn.estado.pais === 'CO', JSON.stringify(F.vpn.estado));
