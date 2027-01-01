@@ -22,9 +22,9 @@ const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLo
 function menuPaises(elegido, alElegir) {
   const s = el('select', { 'aria-label': 'País de salida', onchange: () => alElegir(s.value) }), q = el('input', { placeholder: 'Buscar país', 'aria-label': 'Buscar país' });
   const llenar = () => {
-    const f = sinTildes(q.value.trim()).replace(/^\./, ''), grupos = ZONAS.map(([g, l]) => [g, l.split(' ').map((c) => [c, pais(c)]).filter(([c, n]) => !f || c.startsWith(f) || sinTildes(n).includes(f)).sort((a, b) => a[1].localeCompare(b[1], 'es'))]).filter((g) => g[1].length);
+    const f = sinTildes(q.value.trim()).replace(/^\./, ''), exacto = !!f && ZONAS.some(([, l]) => l.split(' ').includes(f)), grupos = ZONAS.map(([g, l]) => [g, l.split(' ').map((c) => [c, pais(c)]).filter(([c, n]) => !f || (exacto ? c === f : c.startsWith(f) || sinTildes(n).includes(f))).sort((a, b) => a[1].localeCompare(b[1], 'es'))]).filter((g) => g[1].length);
     s.replaceChildren(...(f ? [el('option', { value: '-', disabled: true }, grupos.length ? 'Elige un resultado' : 'Sin resultados')] : [el('option', { value: '' }, 'Cualquier país')]), ...grupos.map(([g, l]) => el('optgroup', { label: g }, l.map(([c, n]) => el('option', { value: c }, `${n} .${c}`)))));
-    s.value = f ? (grupos[0]?.[1][0][0] ?? '-') : elegido;
+    s.value = f ? (exacto ? f : (grupos[0]?.[1][0][0] ?? '-')) : elegido;
   };
   q.addEventListener('input', llenar);
   const f = el('form', { className: 'pais', onsubmit: (e) => { e.preventDefault(); if (q.value && s.value !== '-') alElegir(s.value); } }, q, s); llenar(); return f;
