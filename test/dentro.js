@@ -146,7 +146,7 @@ module.exports = (F) => app.whenReady().then(async () => {
     const px = http.createServer((q, r) => {
       const a = Buffer.from((q.headers['proxy-authorization'] || '').replace('Basic ', ''), 'base64').toString(), m = a.match(/^ana__cr\.(\w\w):buena$/); vistos.push(a);
       if (!m) { r.writeHead(407, { 'proxy-authenticate': 'Basic realm="x"' }); return r.end(); }
-      const [c, tz, ciudad, region] = zonas[m[1]]; cab['px' + new URL(q.url).pathname] = q.headers;
+      const [c, tz, ciudad, region] = zonas[m[1]] || [m[1].toUpperCase(), 'UTC', '', '']; cab['px' + new URL(q.url).pathname] = q.headers;
       if (q.url.includes('/zona')) { r.setHeader('content-type', 'application/json'); return r.end(JSON.stringify({ success: true, country_code: c, timezone: { id: tz }, city: ciudad, region })); }
       if (q.url.includes('/trace')) return r.end(`ip=9.9.9.${m[1].charCodeAt(0)}\nloc=${c}\n`);
       r.setHeader('content-type', 'text/html'); r.end('<script>T=[new Date(2026,0,1,12).getTimezoneOffset(),Intl.DateTimeFormat().resolvedOptions().timeZone,navigator.language]</script>por ' + c);
@@ -163,10 +163,12 @@ module.exports = (F) => app.whenReady().then(async () => {
     F.ORDENES.interna('vpn'); await hasta(() => js('!!document.querySelector(".pais")')); await cap('paises');
     ver('la pantalla muestra la ciudad de salida', await hasta(() => js('document.querySelector(".vpntitulo")?.textContent.includes("Tokyo")'), 3000));
     const buscarPais = (t) => js(`(()=>{const q=document.querySelector('.pais input');q.value=${JSON.stringify(t)};q.dispatchEvent(new Event('input'));return 1})()`);
-    await buscarPais('.st'); ver('.st selecciona São Tomé, no Costa Rica', await hasta(() => js("document.querySelector('.pais select').value==='st'"), 2000));
-    await buscarPais('st'); ver('st (sin punto) también selecciona São Tomé', await js("document.querySelector('.pais select').value==='st'"));
-    await buscarPais('mx'); ver('mx selecciona México', await hasta(() => js("document.querySelector('.pais select').value==='mx'"), 2000));
-    await buscarPais('colombia'); ver('por nombre sigue funcionando', await hasta(() => js("document.querySelector('.pais select').value==='co'"), 2000));
+    const limpio = () => hasta(() => js("(()=>{const q=document.querySelector('.pais input');return q&&!q.value})()"), 4000);
+    await buscarPais('mx'); ver('al buscar un país conecta a ese país, no al anterior', await hasta(() => F.vpn.estado.pais === 'MX', 4000), JSON.stringify(F.vpn.estado)); await limpio();
+    await buscarPais('.st'); ver('.st conecta a São Tomé, no a Costa Rica', await hasta(() => F.vpn.estado.pais === 'ST', 4000), JSON.stringify(F.vpn.estado)); await limpio();
+    await buscarPais('st'); ver('st sin punto también conecta a São Tomé', F.vpn.estado.pais === 'ST', JSON.stringify(F.vpn.estado));
+    await buscarPais('colombia'); ver('buscar por nombre también conecta', await hasta(() => F.vpn.estado.pais === 'CO', 4000), JSON.stringify(F.vpn.estado)); await limpio();
+    await buscarPais('c'); ver('con varios resultados no conecta solo', await hasta(() => js("document.querySelector('.pais select').value==='-'"), 2000) && F.vpn.estado.pais === 'CO', JSON.stringify(F.vpn.estado));
     await buscarPais('');
     ver('el logo del fénix se ve encendido con la VPN', await hasta(() => js('!!document.querySelector(".medalla.on")'), 3000));
     if (process.env.FENIX_CAPTURAS) { await espera(800); const im = await F.activa.wc.capturePage(); require('fs').writeFileSync(process.env.FENIX_CAPTURAS + '/vpn-on.png', im.toPNG()); }

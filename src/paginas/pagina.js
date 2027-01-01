@@ -20,14 +20,17 @@ const ZONAS = [['Latinoamérica', 'ar bo br cl co cr cu do ec sv gt ht hn mx ni 
 const nombres = new Intl.DisplayNames(['es'], { type: 'region' }), pais = (c) => { try { return c ? nombres.of(c.toUpperCase()) : 'cualquier país'; } catch { return c; } };
 const sinTildes = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 function menuPaises(elegido, alElegir) {
-  const s = el('select', { 'aria-label': 'País de salida', onchange: () => alElegir(s.value) }), q = el('input', { placeholder: 'Buscar país', 'aria-label': 'Buscar país' });
-  const llenar = () => {
+  const s = el('select', { 'aria-label': 'País de salida', onchange: () => { if (s.value && s.value !== '-') alElegir(s.value); } }), q = el('input', { placeholder: 'Buscar país', 'aria-label': 'Buscar país' });
+  const llenar = (aplicar) => {
     const f = sinTildes(q.value.trim()).replace(/^\./, ''), exacto = !!f && ZONAS.some(([, l]) => l.split(' ').includes(f)), grupos = ZONAS.map(([g, l]) => [g, l.split(' ').map((c) => [c, pais(c)]).filter(([c, n]) => !f || (exacto ? c === f : c.startsWith(f) || sinTildes(n).includes(f))).sort((a, b) => a[1].localeCompare(b[1], 'es'))]).filter((g) => g[1].length);
     s.replaceChildren(...(f ? [el('option', { value: '-', disabled: true }, grupos.length ? 'Elige un resultado' : 'Sin resultados')] : [el('option', { value: '' }, 'Cualquier país')]), ...grupos.map(([g, l]) => el('optgroup', { label: g }, l.map(([c, n]) => el('option', { value: c }, `${n} .${c}`)))));
-    s.value = f ? (exacto ? f : (grupos[0]?.[1][0][0] ?? '-')) : elegido;
+    if (!f) { s.value = elegido; return; }
+    const todos = grupos.flatMap((g) => g[1]);
+    if (todos.length === 1) { s.value = todos[0][0]; if (aplicar && todos[0][0] !== elegido) alElegir(todos[0][0]); }
+    else s.value = '-';
   };
-  q.addEventListener('input', llenar);
-  const f = el('form', { className: 'pais', onsubmit: (e) => { e.preventDefault(); if (q.value && s.value !== '-') alElegir(s.value); } }, q, s); llenar(); return f;
+  q.addEventListener('input', () => llenar(true));
+  const f = el('form', { className: 'pais', onsubmit: (e) => { e.preventDefault(); if (s.value && s.value !== '-' && s.value !== elegido) alElegir(s.value); } }, q, s); llenar(false); return f;
 }
 let editando = null;
 
