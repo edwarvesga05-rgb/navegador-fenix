@@ -41,6 +41,17 @@ fenix.alEstado((s) => {
   const cod = v.fase === 'conectada' && /^[A-Z]{2}$/i.test(v.pais || '') ? v.pais.toUpperCase() : '', ban = $('bandera');
   if (ban.dataset.pais !== cod) { ban.dataset.pais = cod; ban.hidden = true; if (cod) ban.src = `banderas/${cod}.svg`; else ban.removeAttribute('src'); }
   b.title = { conectada: `VPN Fénix conectada${cod ? ' en ' + nombrePais(cod) : ''}: ` + v.ip, conectando: 'VPN Fénix conectando', error: 'VPN Fénix: ' + v.mensaje }[v.fase] || 'VPN Fénix apagada';
+  const ex = $('exts'), comp = s.complementos || [], firma = comp.map((c) => c.id + (c.icono ? '1' : '0')).join(',');
+  if (ex.dataset.firma !== firma) {
+    ex.dataset.firma = firma;
+    ex.replaceChildren(...comp.map((c) => {
+      const btn = document.createElement('button'); btn.className = 'ext'; btn.title = c.nombre;
+      if (c.icono) { const im = document.createElement('img'); im.src = c.icono; im.alt = ''; btn.append(im); }
+      else { btn.classList.add('letra'); btn.textContent = (c.nombre || '?').trim().charAt(0).toUpperCase() || '?'; }
+      btn.onclick = (evt) => { const r = evt.currentTarget.getBoundingClientRect(); orden('complementoAbrir', { id: c.id, x: r.right, y: r.bottom }); };
+      return btn;
+    }));
+  }
 });
 $('bandera').onload = (ev) => { ev.target.hidden = false; }; $('bandera').onerror = (ev) => { ev.target.hidden = true; };
 const paises = new Intl.DisplayNames(['es'], { type: 'region' }), nombrePais = (c) => { try { return paises.of(c) || c; } catch { return c; } };

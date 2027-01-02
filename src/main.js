@@ -1,4 +1,4 @@
-const { app, BaseWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard, systemPreferences } = require('electron');
+const { app, BaseWindow, BrowserWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard, systemPreferences } = require('electron');
 const path = require('path'), fs = require('fs/promises'), crypto = require('crypto');
 const sistemas = require('./sistemas');
 const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar'), licencia = require('./licencia'), ia = require('./ia'), complementos = require('./complementos');
@@ -304,7 +304,7 @@ function avisar() {
       atras: !!activa?.wc.navigationHistory.canGoBack(), adelante: !!activa?.wc.navigationHistory.canGoForward(),
       favorita: almacen.datos.favoritos.some((f) => f.url === url), marcable: /^https?:/.test(url), bloqueados: activa?.bloqueados || 0, permitido: !!activa && /^https?:/.test(url) && aj().bloqueador && permitido(sitio(url), activa.privada),
       vpn: vpn.estado, antidetect: aj().antidetect, sistema: ((s) => s && { id: s.id, nombre: s.nombre, movil: !!s.movil })(sistemaActivo()), aviso: ((a) => a && { id: a.id, ia: !!a.ia, texto: a.texto, campos: !!a.campos, botonSi: a.botonSi, botonNo: a.botonNo, botonNunca: a.botonNunca })(avisoActual()), claves: activa ? claves.de(url).length : 0, actualizar: act.estado.fase === 'lista',
-      bajando: descargas.filter((d) => d.item).length,
+      bajando: descargas.filter((d) => d.item).length, complementos: complementos.barra(),
     });
     win.setTitle(`${activa ? tituloDe(activa) : 'Nueva pestaña'} - Navegador Fénix`);
   }, 30);
@@ -345,7 +345,34 @@ const ORDENES = {
     Menu.buildFromTemplate([{ label: si ? 'El bloqueo está apagado en este sitio' : 'Intentaron rastrearte aquí', enabled: false }, ...l.slice(0, 20).map(([n, c]) => ({ label: `${n} (${c})`, enabled: false })), { type: 'separator' }, { label: si ? 'Volver a bloquear en este sitio' : 'Permitir en este sitio', click: () => permitirSitio(p, !si) }, { label: 'Abrir Antideteck Fénix', click: () => irInterna('antideteck') }]).popup({ window: win, x: Math.round(x), y: Math.round(y) });
   },
   menu: ({ x, y }) => Menu.buildFromTemplate(menuPrincipal()).popup({ window: win, x: Math.round(x), y: Math.round(y) }),
+  complementoAbrir: (d) => abrirPopupComplemento(d.id, d),
 };
+let popupExt = null;
+function cerrarPopupExt() { if (popupExt && !popupExt.isDestroyed()) popupExt.close(); popupExt = null; }
+function posicionarPopup(ancla) {
+  if (!popupExt || popupExt.isDestroyed() || !win || win.isDestroyed()) return;
+  const cb = win.getContentBounds(), sz = popupExt.getContentBounds();
+  let x = Math.round(cb.x + (ancla?.x ?? cb.width) - sz.width), y = Math.round(cb.y + (ancla?.y ?? 48) + 2);
+  x = Math.max(cb.x + 4, Math.min(x, cb.x + cb.width - sz.width - 4)); y = Math.max(cb.y + 4, y);
+  popupExt.setPosition(x, y);
+}
+function abrirPopupComplemento(id, ancla) {
+  const a = complementos.accion(id); if (!a) return;
+  const url = a.popup || a.opciones; if (!url) return; // no hay ventana que mostrar
+  cerrarPopupExt();
+  popupExt = new BrowserWindow({ frame: false, resizable: false, show: false, width: 360, height: 500, backgroundColor: '#ffffff', webPreferences: { session: normal } });
+  popupExt.setMenuBarVisibility?.(false);
+  popupExt.loadURL(url).catch(() => {});
+  popupExt.webContents.on('did-finish-load', async () => {
+    try {
+      const [w, h] = await popupExt.webContents.executeJavaScript('[Math.ceil(Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0, 220)), Math.ceil(Math.max(document.documentElement.scrollHeight, document.body ? document.body.scrollHeight : 0, 120))]');
+      if (popupExt && !popupExt.isDestroyed()) { popupExt.setContentSize(Math.min(800, w), Math.min(600, h)); posicionarPopup(ancla); }
+    } catch {}
+  });
+  popupExt.once('ready-to-show', () => { posicionarPopup(ancla); popupExt.show(); });
+  popupExt.on('blur', cerrarPopupExt);
+  popupExt.on('closed', () => { popupExt = null; });
+}
 const traducir = () => { const u = activa && urlVisible(activa); if (/^https?:/.test(u || '')) abrir('https://translate.google.com/translate?sl=auto&tl=es&u=' + encodeURIComponent(u), { esPrivada: activa.privada, despuesDe: activa }); };
 const reabrir = () => { const u = cerradas.pop(); if (u) abrir(u); };
 function menuPrincipal() {

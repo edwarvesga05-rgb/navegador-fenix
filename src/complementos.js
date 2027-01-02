@@ -76,7 +76,7 @@ async function instalarBuffer(buf) {
     if (!fs.existsSync(path.join(dest, 'manifest.json'))) throw new Error('Ese archivo no es una extensión de Chrome (no tiene manifest.json).');
     const ext = await api().loadExtension(dest, { allowFileAccess: true });
     rutas[ext.id] = dest;
-    comp.emit('cambio');
+    cacheBarra = null; comp.emit('cambio');
     return { id: ext.id, nombre: ext.name };
   } catch (e) { fs.rmSync(dest, { recursive: true, force: true }); throw e; }
 }
@@ -99,12 +99,43 @@ function quitar(id) {
   if (!ses) return;
   try { api().removeExtension(id); } catch {}
   if (rutas[id]) { fs.rmSync(rutas[id], { recursive: true, force: true }); delete rutas[id]; }
-  comp.emit('cambio');
+  cacheBarra = null; comp.emit('cambio');
 }
 
 function lista() {
   if (!ses || !WIN) return [];
   try { return api().getAllExtensions().map((e) => ({ id: e.id, nombre: e.name, version: e.manifest?.version || e.version || '' })); } catch { return []; }
+}
+
+// --- Barra de iconos: el icono y si tiene ventana (popup) cada extensión ---
+const tipoImg = (p) => /\.svg$/i.test(p) ? 'image/svg+xml' : /\.jpe?g$/i.test(p) ? 'image/jpeg' : /\.webp$/i.test(p) ? 'image/webp' : 'image/png';
+function iconoRel(a, m) {
+  let ic = (a && a.default_icon) || m.icons || null;
+  if (!ic) return null;
+  if (typeof ic === 'string') return ic;
+  const tam = Object.keys(ic).map(Number).filter(Boolean).sort((x, y) => x - y);
+  const s = tam.find((n) => n >= 32) ?? tam[tam.length - 1];
+  return ic[s] || ic[String(s)] || null;
+}
+let cacheBarra = null;
+function barra() {
+  if (!ses || !WIN) return [];
+  if (cacheBarra) return cacheBarra;
+  try {
+    return cacheBarra = api().getAllExtensions().map((ext) => {
+      const m = ext.manifest || {}, a = m.action || m.browser_action || m.page_action || null, rel = iconoRel(a, m);
+      let icono = null;
+      if (rel && rutas[ext.id]) { try { icono = 'data:' + tipoImg(rel) + ';base64,' + fs.readFileSync(path.join(rutas[ext.id], rel.replace(/^\//, ''))).toString('base64'); } catch {} }
+      return { id: ext.id, nombre: ext.name, icono, popup: !!(a && a.default_popup) };
+    });
+  } catch { return []; }
+}
+function accion(id) {
+  const ext = api().getAllExtensions().find((e) => e.id === id);
+  if (!ext) return null;
+  const m = ext.manifest || {}, a = m.action || m.browser_action || m.page_action || {}, base = 'chrome-extension://' + id + '/';
+  const op = m.options_page || (m.options_ui && m.options_ui.page);
+  return { nombre: ext.name, popup: a.default_popup ? base + String(a.default_popup).replace(/^\//, '') : null, opciones: op ? base + String(op).replace(/^\//, '') : null };
 }
 
 async function iniciar(sesion) {
@@ -122,4 +153,4 @@ async function iniciar(sesion) {
   }
 }
 
-module.exports = { iniciar, instalarEnlace, instalarArchivo, quitar, lista, on: (...a) => comp.on(...a), soportado: WIN, _quitarCabecera: quitarCabecera, _descomprimir: descomprimir };
+module.exports = { iniciar, instalarEnlace, instalarArchivo, quitar, lista, barra, accion, on: (...a) => comp.on(...a), soportado: WIN, _quitarCabecera: quitarCabecera, _descomprimir: descomprimir };

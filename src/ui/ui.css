@@ -21,6 +21,7 @@ button:disabled{opacity:.35}:focus-visible{outline:2px solid var(--brasa);outlin
 #b-marcar{height:28px;min-width:28px}#b-marcar.si svg{fill:#f4a62a;stroke:#b86f00}
 .con{padding:0 10px;color:var(--suave)}.con.si{color:#1d6b45}.con.mal{color:var(--rojo)}.con.espera{color:#8f5c00}.con.si svg{fill:#1d6b4522}
 #b-bajar.si{color:var(--brasa)}
+.exts{display:flex;align-items:center;gap:1px}.exts:empty{display:none}.ext{height:28px;width:28px;min-width:28px;display:flex;align-items:center;justify-content:center;border-radius:7px;padding:0}.ext:hover{background:#0001}.ext img{width:18px;height:18px;object-fit:contain}.ext.letra{font-weight:700;font-size:13px;color:var(--suave)}
 #aviso{height:48px;background:#fff5d9;border-top:1px solid #e3cf97;display:flex;align-items:center;gap:8px;padding:0 14px;font-size:14px}#aviso[hidden]{display:none}#av-texto{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#aviso input{width:150px;height:32px;border:1px solid #cdb87c;border-radius:8px;padding:0 10px;font:inherit;background:#fff;color:inherit}#aviso button{padding:0 12px}#aviso button:hover{background:#0001}#aviso #av-si{background:#e5ab2e;font-weight:600}#aviso #av-si:hover{background:#f0bd4a}#aviso [hidden]{display:none}
 #b-menu.si{color:#1d6b45;background:#1d6b4522}#b-clave{height:28px;min-width:28px}
 #buscar{height:44px;background:var(--ceniza);border-top:1px solid #c6cebd;display:flex;align-items:center;gap:6px;padding:0 12px}#buscar[hidden]{display:none}
