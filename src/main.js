@@ -1,7 +1,7 @@
 const { app, BaseWindow, WebContentsView, Menu, session, protocol, ipcMain, dialog, shell, clipboard, systemPreferences } = require('electron');
 const path = require('path'), fs = require('fs/promises'), crypto = require('crypto');
 const sistemas = require('./sistemas');
-const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar'), licencia = require('./licencia'), ia = require('./ia');
+const almacen = require('./almacen'), vpn = require('./vpn'), antid = require('./bloqueador'), claves = require('./claves'), act = require('./actualizar'), licencia = require('./licencia'), ia = require('./ia'), complementos = require('./complementos');
 
 app.setName('Navegador Fenix');
 if (process.env.FENIX_PERFIL) app.setPath('userData', process.env.FENIX_PERFIL);
@@ -15,7 +15,7 @@ const BUSCADORES = {
   brave: ['Brave Search', 'https://search.brave.com/search?q='], bing: ['Bing', 'https://www.bing.com/search?q='],
 };
 const tituloDe = (p) => { const u = p.wc.getURL(), n = interna(u) ? PAGINAS[sitio(u)] : p.titulo || urlVisible(p) || PAGINAS.inicio; return p.privada && n === PAGINAS.inicio ? 'Nueva Pestaña Privada' : n; };
-const PAGINAS = { inicio: 'Nueva pestaña', favoritos: 'Favoritos', historial: 'Historial', descargas: 'Descargas', vpn: 'VPN Fénix', antideteck: 'Antideteck Fénix', ajustes: 'Ajustes', claves: 'Contraseñas', licencia: 'Licencia', error: 'No se pudo abrir' };
+const PAGINAS = { inicio: 'Nueva pestaña', favoritos: 'Favoritos', historial: 'Historial', descargas: 'Descargas', vpn: 'VPN Fénix', antideteck: 'Antideteck Fénix', ajustes: 'Ajustes', claves: 'Contraseñas', licencia: 'Licencia', ...(complementos.soportado ? { complementos: 'Complementos' } : {}), error: 'No se pudo abrir' };
 const MAC = process.platform === 'darwin';
 const ALTO = 88, ALTO_BUSCAR = 44, ALTO_AVISO = 48;
 
@@ -352,7 +352,7 @@ function menuPrincipal() {
   const i = (label, accelerator, click) => ({ label, accelerator, click, registerAccelerator: false }), s = { type: 'separator' };
   return [...(act.estado.fase === 'lista' ? [i('Reiniciar y actualizar', undefined, reiniciarYActualizar), s] : []), i('Nueva pestaña', 'CmdOrCtrl+T', ORDENES.nueva), i('Nueva pestaña privada', 'CmdOrCtrl+Shift+N', ORDENES.privada), i('Reabrir pestaña cerrada', 'CmdOrCtrl+Shift+T', reabrir), s,
     i('Favoritos', 'CmdOrCtrl+Shift+O', () => irInterna('favoritos')), i('Historial', MAC ? 'Cmd+Y' : 'CmdOrCtrl+H', () => irInterna('historial')), i('Descargas', 'CmdOrCtrl+J', () => irInterna('descargas')), i('Contraseñas', undefined, () => irInterna('claves')), s,
-    i('VPN Fénix', undefined, () => irInterna('vpn')), i('Antideteck Fénix', undefined, () => irInterna('antideteck')), s,
+    i('VPN Fénix', undefined, () => irInterna('vpn')), i('Antideteck Fénix', undefined, () => irInterna('antideteck')), ...(complementos.soportado ? [i('Complementos', undefined, () => irInterna('complementos'))] : []), s,
     i('Buscar en la página', 'CmdOrCtrl+F', abrirBuscar), i('Traducir al español', undefined, traducir), i('Imprimir…', 'CmdOrCtrl+P', () => activa?.wc.print()), i('Acercar', 'CmdOrCtrl+Plus', () => zoom(0.5)), i('Alejar', 'CmdOrCtrl+-', () => zoom(-0.5)), i('Tamaño normal', 'CmdOrCtrl+0', () => zoom(0)), s,
     i('Herramientas de desarrollo', MAC ? 'Alt+Cmd+I' : 'F12', () => activa?.wc.toggleDevTools()), i('Licencia', undefined, () => irInterna('licencia')), i('Ajustes', 'CmdOrCtrl+,', () => irInterna('ajustes')), i('Salir', 'CmdOrCtrl+Q', () => app.quit())];
 }
@@ -415,6 +415,7 @@ const ACC = {
     permitidos: almacen.datos.sitiosPermitidos, ia: Object.entries(almacen.datos.iaBloqueados).sort((a, b) => b[1] - a[1]), iaPermitidos: almacen.datos.iaPermitidos,
     cifrable: almacen.cifrable(), actualizacion: act.estado,
     version: app.getVersion(), mac: MAC, chromium: process.versions.chrome, electron: process.versions.electron,
+    complementosOn: complementos.soportado, complementos: complementos.lista(),
   }),
   historial: (q) => { const t = String(q || '').toLowerCase(); return almacen.datos.historial.filter((h) => !t || (h.url + h.titulo).toLowerCase().includes(t)).slice(0, 300); },
   borrarHistorial: (d) => { const h = almacen.datos.historial; almacen.datos.historial = d ? h.filter((x) => !(x.url === d.url && x.fecha === d.fecha)) : []; if (!d) { almacen.datos.observados = {}; almacen.datos.iaBloqueados = {}; almacen.datos.iaVistos = {}; } almacen.guardar(); },
@@ -478,6 +479,9 @@ const ACC = {
     for (const s of [normal, privada]) { await s.clearStorageData(); await s.clearCache(); await s.clearAuthCache(); await s.closeAllConnections(); }
     for (const p of pestanas) if (!interna(p.wc.getURL())) p.wc.reload();
   },
+  complementoInstalar: (enlace) => complementos.instalarEnlace(enlace),
+  complementoArchivo: () => complementos.instalarArchivo(),
+  complementoQuitar: (id) => complementos.quitar(String(id)),
   sistema: ({ on, id }) => {
     if (typeof on === 'boolean') aj().sistemaOn = on;
     if (id && sistemas.buscar(id)) aj().sistemaId = id;
@@ -511,6 +515,7 @@ app.whenReady().then(async () => {
   const red = act.iniciar(vpn.credenciales); // el actualizador también respeta la VPN y el kill switch
   const sesLic = session.fromPartition('licencia'); licencia.credenciales = vpn.credenciales;
   vpn.iniciar([normal, privada, sesLic, ...(red ? [red] : [])], { killSwitch: () => aj().killSwitch });
+  await complementos.iniciar(normal); complementos.on('cambio', () => { avisar(); avisarPaginas('complementos'); });
   await licencia.iniciar(sesLic); licencia.on('cambio', cambioLicencia);
   const c = aj().vpnAlIniciar && licencia.valida() && elegido();
   if (c) { await vpn.bloquear(); vpn.conectar(c, { automatica: true }); } // nada sale directo mientras conecta

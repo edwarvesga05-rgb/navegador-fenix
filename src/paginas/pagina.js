@@ -71,6 +71,25 @@ const P = {
       d.estado === 'progreso' && d.total ? el('progress', { max: d.total, value: d.recibido }) : null, el('small', {}, { progreso: `${mb(d.recibido)}${d.total ? ' de ' + mb(d.total) : ''}`, lista: `${mb(d.recibido)} · Lista`, cancelada: 'Cancelada', fallida: 'Falló la descarga' }[d.estado])),
       d.estado === 'progreso' ? el('button', { onclick: act(d.id, 'cancelar') }, 'Cancelar') : [d.estado === 'lista' && el('button', { onclick: act(d.id, 'carpeta') }, 'Ver en carpeta'), el('button', { className: 'txt', onclick: act(d.id, 'quitar') }, 'Quitar')])));
   },
+  async complementos() {
+    const d = await pedir('datos'), err = el('p', { className: 'mal', role: 'alert' });
+    if (!d.complementosOn) { pintar(titulo('Complementos'), el('p', { className: 'suave' }, 'Los complementos solo están disponibles en la versión de Windows.')); return; }
+    const enlace = el('input', { placeholder: 'Pega aquí el enlace de la Chrome Web Store', 'aria-label': 'Enlace del complemento', autocomplete: 'off' });
+    const correr = (boton, fn) => async (e) => {
+      e?.preventDefault?.(); err.textContent = ''; const t = boton.textContent; boton.textContent = 'Instalando…';
+      for (const b of m.querySelectorAll('button, input')) b.disabled = true;
+      try { if (await fn()) return P.complementos(); } catch (x) { err.textContent = x.message; }
+      for (const b of m.querySelectorAll('button, input')) b.disabled = false; boton.textContent = t;
+    };
+    const bIns = el('button', { className: 'pri' }, 'Instalar'), bArch = el('button', { className: 'txt' }, 'Instalar desde un archivo .crx');
+    bArch.addEventListener('click', correr(bArch, () => pedir('complementoArchivo')));
+    pintar(titulo('Complementos', 'Instala extensiones de Chrome en Navegador Fénix. Esta base soporta solo una parte del sistema de extensiones de Chrome, así que algunas —sobre todo las de VPN— pueden instalarse pero no llegar a funcionar.'),
+      el('form', { className: 'acc', onsubmit: correr(bIns, () => pedir('complementoInstalar', enlace.value)) }, enlace, bIns),
+      el('p', { className: 'suave' }, 'Abre la extensión en chromewebstore.google.com, copia el enlace de su página y pégalo aquí. También puedes instalar un archivo .crx que ya tengas.'),
+      el('p', {}, bArch), err,
+      el('h2', {}, 'Instalados'),
+      d.complementos.length ? d.complementos.map((c) => el('div', { className: 'fila' }, el('div', { className: 'c una' }, el('span', {}, c.nombre), el('small', {}, 'Versión ' + (c.version || '—'))), confirmar('Quitar', '¿Quitar este complemento?', 'Quitado', async () => { await pedir('complementoQuitar', c.id); P.complementos(); }))) : el('p', { className: 'suave' }, 'Todavía no has instalado ningún complemento.'));
+  },
   async vpn() {
     const d = await pedir('datos'), v = d.vpn, g = d.servidores.find((x) => x.id === d.elegido), err = el('p', { className: 'mal', role: 'alert' });
     const intentar = (fn) => async (e) => { e?.preventDefault?.(); err.textContent = ''; try { await fn(); P.vpn(); } catch (x) { err.textContent = x.message; err.scrollIntoView({ block: 'nearest' }); } };
